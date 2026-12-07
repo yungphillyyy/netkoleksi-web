@@ -1,4 +1,4 @@
-const API_URL = "http://localhost:3000/api/films";
+const API_URL = "/api/films";
 
 const itemForm = document.getElementById("itemForm");
 const titleInput = document.getElementById("titleInput");
@@ -16,10 +16,16 @@ let collections = [];
 async function fetchFilms() {
   try {
     const response = await fetch(API_URL);
-    collections = await response.json();
+    const result = await response.json();
+
+    if (!response.ok || !Array.isArray(result)) {
+      throw new Error(result?.error || "Respon API tidak valid");
+    }
+
+    collections = result;
     renderCards();
   } catch (error) {
-    cardGrid.innerHTML = `<p class="empty-text">Gagal terhubung ke API. Pastikan server.js sudah dijalankan ya!</p>`;
+    cardGrid.innerHTML = `<p class="empty-text">Gagal terhubung ke API. Pastikan API sudah aktif dan environment variable terisi ya!</p>`;
   }
 }
 
@@ -29,8 +35,8 @@ function getFilteredCollections() {
   return collections.filter((item) => {
     const matchCategory = activeFilter === "Semua" || item.category === activeFilter;
     const matchKeyword =
-      item.title.toLowerCase().includes(keyword) ||
-      item.category.toLowerCase().includes(keyword);
+      (item.title || "").toLowerCase().includes(keyword) ||
+      (item.category || "").toLowerCase().includes(keyword);
     return matchCategory && matchKeyword;
   });
 }
@@ -89,32 +95,40 @@ itemForm.addEventListener("submit", async function (event) {
     note: noteInput.value.trim()
   };
 
-  await fetch(API_URL, {
+  const response = await fetch(API_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(newItem)
   });
 
-  itemForm.reset();
-  fetchFilms();
+  if (response.ok) {
+    itemForm.reset();
+    fetchFilms();
+  }
 });
 
 // Ubah kategori lewat API (PATCH)
 async function moveToLiked(id) {
-  await fetch(`${API_URL}/${id}`, {
+  const response = await fetch(`${API_URL}/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ category: "Film Suka" })
   });
-  fetchFilms();
+
+  if (response.ok) {
+    fetchFilms();
+  }
 }
 
 // Hapus film lewat API (DELETE)
 async function deleteItem(id) {
-  await fetch(`${API_URL}/${id}`, {
+  const response = await fetch(`${API_URL}/${id}`, {
     method: "DELETE"
   });
-  fetchFilms();
+
+  if (response.ok) {
+    fetchFilms();
+  }
 }
 
 searchInput.addEventListener("input", renderCards);
@@ -134,15 +148,17 @@ async function editNote(id) {
   if (!targetFilm) return;
 
   const updatedNote = prompt("Tulis catatan baru untuk film ini:", targetFilm.note || "");
-  if (updatedNote === null) return; // Kalau klik Batal
+  if (updatedNote === null) return;
 
-  await fetch(`${API_URL}/${id}`, {
+  const response = await fetch(`${API_URL}/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ note: updatedNote.trim() })
   });
 
-  fetchFilms();
+  if (response.ok) {
+    fetchFilms();
+  }
 }
 
 // Muat data dari API saat halaman dibuka
