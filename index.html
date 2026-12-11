@@ -3,57 +3,155 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NETKOLEKSI - Film Suka & Tonton Nanti</title>
+  <title>NETKOLEKSI - Pilih Koleksi</title>
   <link rel="stylesheet" href="style.css" />
+  <style>
+    .hub-container {
+      max-width: 1000px;
+      margin: 48px auto;
+      padding: 0 20px;
+      text-align: center;
+    }
+
+    .hub-title {
+      font-size: 2rem;
+      margin-bottom: 10px;
+    }
+
+    .hub-subtitle {
+      color: #bdbdbd;
+      margin-bottom: 36px;
+      font-size: 0.98rem;
+    }
+
+    .hub-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 18px;
+    }
+
+    .hub-card {
+      background: linear-gradient(155deg, #222222 0%, #141414 100%);
+      border: 1px solid #333333;
+      border-top: 3px solid #e50914;
+      border-radius: 14px;
+      padding: 24px 20px;
+      text-align: left;
+      text-decoration: none;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .hub-card:hover {
+      transform: translateY(-4px);
+      border-color: #e50914;
+    }
+
+    .hub-card.coming-soon {
+      opacity: 0.55;
+      border-top-color: #555555;
+      cursor: not-allowed;
+    }
+
+    .hub-card.coming-soon:hover {
+      transform: none;
+      border-color: #333333;
+    }
+
+    .hub-tag {
+      display: inline-block;
+      width: fit-content;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(229, 9, 20, 0.16);
+      color: #ff4d57;
+      margin-bottom: 14px;
+    }
+
+    .hub-card.coming-soon .hub-tag {
+      background: rgba(255, 255, 255, 0.08);
+      color: #bdbdbd;
+    }
+
+    .hub-card h2 {
+      font-size: 1.3rem;
+      margin-bottom: 8px;
+    }
+
+    .hub-card p {
+      color: #b5b5b5;
+      font-size: 0.9rem;
+      line-height: 1.45;
+      margin-bottom: 18px;
+    }
+
+    .hub-cta {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: #ff4d57;
+    }
+
+    .hub-card.coming-soon .hub-cta {
+      color: #888888;
+    }
+  </style>
 </head>
-<body data-collection="film">
+<body>
   <nav class="navbar">
-    <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-      <a href="homepage.html" class="filter-btn" style="text-decoration: none;">← Homepage</a>
-      <div class="logo">NET<span>KOLEKSI</span></div>
-    </div>
-    <input type="text" id="searchInput" placeholder="Cari judul film..." />
+    <div class="logo">NET<span>KOLEKSI</span></div>
   </nav>
 
-  <header class="hero">
-    <div class="hero-content">
-      <span class="hero-tag">BIOSKOP PRIBADI</span>
-      <h1>Film Suka & Daftar Tonton Nanti</h1>
-      <p>Simpan film favoritmu dan susun daftar tontonan seru untuk waktu senggang.</p>
-    </div>
-  </header>
+  <main class="hub-container">
+    <span class="hero-tag">PUSAT KOLEKSI PRIBADI</span>
+    <h1 class="hub-title">Mau buka koleksi yang mana hari ini?</h1>
+    <p class="hub-subtitle">Pilih ruang koleksi untuk melihat daftar favoritmu atau menambahkan judul baru.</p>
 
-  <main class="container">
-    <section class="form-box">
-      <h2>+ Tambah Film</h2>
-      <form id="itemForm">
-        <input type="text" id="titleInput" placeholder="Judul film" required />
-        <select id="categoryInput">
-          <option value="Film Suka">Film Suka</option>
-          <option value="Tonton Nanti">Tonton Nanti</option>
-        </select>
-        <input type="url" id="imageInput" placeholder="Link poster / foto (opsional)" />
-        <label for="imageFileInput" class="file-upload-label">Atau upload foto dari perangkat</label>
-        <input type="file" id="imageFileInput" accept="image/*" />
-        <textarea id="noteInput" rows="2" placeholder="Sinopsis singkat atau catatan..."></textarea>
-        <button type="submit">Simpan Film</button>
-      </form>
-    </section>
-
-    <section class="grid-box">
-      <div class="grid-header">
-        <h2>Daftar Film Kamu</h2>
-        <div class="filter-group">
-          <button type="button" class="filter-btn active" data-filter="Semua">Semua</button>
-          <button type="button" class="filter-btn" data-filter="Film Suka">Film Suka</button>
-          <button type="button" class="filter-btn" data-filter="Tonton Nanti">Tonton Nanti</button>
+    <section class="hub-grid">
+      <a href="film.html" class="hub-card">
+        <div>
+          <span class="hub-tag">Aktif</span>
+          <h2>Koleksi Film</h2>
+          <p>Simpan film favorit, daftar tonton nanti, poster pilihan, dan catatan singkat.</p>
         </div>
+        <span class="hub-cta">Buka Koleksi Film →</span>
+      </a>
+
+      <a href="anime.html" class="hub-card">
+        <div>
+          <span class="hub-tag">Aktif</span>
+          <h2>Koleksi Anime</h2>
+          <p>Catat anime seru, episode terakhir, karakter favorit, dan daftar tontonan anime.</p>
+        </div>
+        <span class="hub-cta">Buka Koleksi Anime →</span>
+      </a>
+
+      <div class="hub-card coming-soon">
+        <div>
+          <span class="hub-tag">Segera Hadir</span>
+          <h2>Koleksi Game</h2>
+          <p>Daftar game yang lagi dimainkan dan wishlist game berikutnya.</p>
+        </div>
+        <span class="hub-cta">Belum dibuka</span>
       </div>
-      <div class="card-grid" id="cardGrid"></div>
+
+      <div class="hub-card coming-soon">
+        <div>
+          <span class="hub-tag">Segera Hadir</span>
+          <h2>Koleksi Musik & Drama</h2>
+          <p>Simpan lagu favorit dan serial drama pilihanmu di satu tempat.</p>
+        </div>
+        <span class="hub-cta">Belum dibuka</span>
+      </div>
     </section>
   </main>
 
-  <script src="script.js"></script>
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 </body>
 </html>

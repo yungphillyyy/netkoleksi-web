@@ -7,57 +7,53 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body data-collection="anime">
-  <header class="navbar">
-    <div style="display: flex; align-items: center; gap: 12px;">
-      <a href="homepage.html" class="filter-btn" style="text-decoration: none;">← Homepage</a>
-      <div class="logo">NETKOLEKSI</div>
+  <nav class="navbar">
+    <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+      <a href="index.html" class="filter-btn" style="text-decoration: none;">← Homepage</a>
+      <div class="logo">NET<span>KOLEKSI</span></div>
     </div>
     <input type="text" id="searchInput" placeholder="Cari judul anime..." />
-  </header>
+  </nav>
 
-  <section class="hero">
+  <header class="hero">
     <div class="hero-content">
-      <span class="badge">KOLEKSI ANIME</span>
+      <span class="hero-tag">KOLEKSI ANIME</span>
       <h1>Anime Favorit & Daftar Tonton Nanti</h1>
       <p>Simpan anime kesukaanmu, episode terakhir, dan daftar tontonan anime seru.</p>
     </div>
-  </section>
+  </header>
 
   <main class="container">
-    <section class="form-card">
+    <section class="form-box">
       <h2>+ Tambah Anime</h2>
       <form id="itemForm">
         <input type="text" id="titleInput" placeholder="Judul anime" required />
-
         <select id="categoryInput">
           <option value="Anime Suka">Anime Suka</option>
           <option value="Tonton Nanti">Tonton Nanti</option>
         </select>
-
         <input type="url" id="imageInput" placeholder="Link poster / foto (opsional)" />
         <label for="imageFileInput" class="file-upload-label">Atau upload foto dari perangkat</label>
         <input type="file" id="imageFileInput" accept="image/*" />
-
-        <textarea id="noteInput" rows="3" placeholder="Episode terakhir, karakter favorit, atau catatan..."></textarea>
-
+        <textarea id="noteInput" rows="2" placeholder="Episode terakhir, karakter favorit, atau catatan..."></textarea>
         <button type="submit">Simpan Anime</button>
       </form>
     </section>
 
-    <section class="collection-area">
-      <div class="collection-header">
+    <section class="grid-box">
+      <div class="grid-header">
         <h2>Daftar Anime Kamu</h2>
-        <div class="filter-buttons">
-          <button class="filter-btn active" data-filter="Semua">Semua</button>
-          <button class="filter-btn" data-filter="Anime Suka">Anime Suka</button>
-          <button class="filter-btn" data-filter="Tonton Nanti">Tonton Nanti</button>
+        <div class="filter-group">
+          <button type="button" class="filter-btn active" data-filter="Semua">Semua</button>
+          <button type="button" class="filter-btn" data-filter="Anime Suka">Anime Suka</button>
+          <button type="button" class="filter-btn" data-filter="Tonton Nanti">Tonton Nanti</button>
         </div>
       </div>
-
-      <div id="cardGrid" class="card-grid"></div>
+      <div class="card-grid" id="cardGrid"></div>
     </section>
   </main>
 
   <script src="script.js"></script>
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 </body>
 </html>

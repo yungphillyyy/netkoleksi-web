@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NETKOLEKSI - Film Suka & Tonton Nanti</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-collection="film">
+  <nav class="navbar">
+    <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+      <a href="index.html" class="filter-btn" style="text-decoration: none;">← Homepage</a>
+      <div class="logo">NET<span>KOLEKSI</span></div>
+    </div>
+    <input type="text" id="searchInput" placeholder="Cari judul film..." />
+  </nav>
+
+  <header class="hero">
+    <div class="hero-content">
+      <span class="hero-tag">BIOSKOP PRIBADI</span>
+      <h1>Film Suka & Daftar Tonton Nanti</h1>
+      <p>Simpan film favoritmu dan susun daftar tontonan seru untuk waktu senggang.</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="form-box">
+      <h2>+ Tambah Film</h2>
+      <form id="itemForm">
+        <input type="text" id="titleInput" placeholder="Judul film" required />
+        <select id="categoryInput">
+          <option value="Film Suka">Film Suka</option>
+          <option value="Tonton Nanti">Tonton Nanti</option>
+        </select>
+        <input type="url" id="imageInput" placeholder="Link poster / foto (opsional)" />
+        <label for="imageFileInput" class="file-upload-label">Atau upload foto dari perangkat</label>
+        <input type="file" id="imageFileInput" accept="image/*" />
+        <textarea id="noteInput" rows="2" placeholder="Sinopsis singkat atau catatan..."></textarea>
+        <button type="submit">Simpan Film</button>
+      </form>
+    </section>
+
+    <section class="grid-box">
+      <div class="grid-header">
+        <h2>Daftar Film Kamu</h2>
+        <div class="filter-group">
+          <button type="button" class="filter-btn active" data-filter="Semua">Semua</button>
+          <button type="button" class="filter-btn" data-filter="Film Suka">Film Suka</button>
+          <button type="button" class="filter-btn" data-filter="Tonton Nanti">Tonton Nanti</button>
+        </div>
+      </div>
+      <div class="card-grid" id="cardGrid"></div>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+</body>
+</html>

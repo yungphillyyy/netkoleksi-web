@@ -705,6 +705,8 @@ function askDeleteConfirmation(itemTitle) {
 }
 
 async function fetchFilms() {
+  if (!cardGrid) return;
+
   try {
     const response = await fetch(API_URL);
     const result = await response.json();
@@ -792,6 +794,8 @@ function updateFilmPhoto(id, btnEl) {
 }
 
 function renderCards() {
+  if (!cardGrid) return;
+
   const filteredList = getFilteredCollections();
   cardGrid.innerHTML = "";
 
@@ -840,44 +844,46 @@ function renderCards() {
   });
 }
 
-itemForm.addEventListener("submit", async function (event) {
-  event.preventDefault();
+if (itemForm) {
+  itemForm.addEventListener("submit", async function (event) {
+    event.preventDefault();
 
-  const submitBtn = itemForm.querySelector('button[type="submit"]');
-  const defaultBtnText = COLLECTION_TYPE === "anime" ? "Simpan Anime" : "Simpan Film";
-  setButtonLoading(submitBtn, true, "Menyimpan...");
+    const submitBtn = itemForm.querySelector('button[type="submit"]');
+    const defaultBtnText = COLLECTION_TYPE === "anime" ? "Simpan Anime" : "Simpan Film";
+    setButtonLoading(submitBtn, true, "Menyimpan...");
 
-  try {
-    const finalImage = uploadedFormImage || imageInput.value.trim();
-    const rawTitle = titleInput.value.trim();
-    const storedTitle = COLLECTION_TYPE === "anime" ? `${rawTitle}${ANIME_TAG}` : rawTitle;
+    try {
+      const finalImage = uploadedFormImage || imageInput.value.trim();
+      const rawTitle = titleInput.value.trim();
+      const storedTitle = COLLECTION_TYPE === "anime" ? `${rawTitle}${ANIME_TAG}` : rawTitle;
 
-    const newItem = {
-      title: storedTitle,
-      category: categoryInput.value,
-      image: finalImage,
-      note: noteInput.value.trim()
-    };
+      const newItem = {
+        title: storedTitle,
+        category: categoryInput.value,
+        image: finalImage,
+        note: noteInput.value.trim()
+      };
 
-    const response = await fetch(API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(newItem)
-    });
+      const response = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newItem)
+      });
 
-    if (response.ok) {
-      itemForm.reset();
-      uploadedFormImage = "";
-      await fetchFilms();
-      showPopup(
-        COLLECTION_TYPE === "anime" ? "Anime telah ditambahkan" : "Film telah ditambahkan",
-        "Berhasil"
-      );
+      if (response.ok) {
+        itemForm.reset();
+        uploadedFormImage = "";
+        await fetchFilms();
+        showPopup(
+          COLLECTION_TYPE === "anime" ? "Anime telah ditambahkan" : "Film telah ditambahkan",
+          "Berhasil"
+        );
+      }
+    } finally {
+      setButtonLoading(submitBtn, false, defaultBtnText);
     }
-  } finally {
-    setButtonLoading(submitBtn, false, defaultBtnText);
-  }
-});
+  });
+}
 
 async function moveToLiked(id) {
   const targetCategory = COLLECTION_TYPE === "anime" ? "Anime Suka" : "Film Suka";
