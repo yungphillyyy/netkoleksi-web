@@ -4,6 +4,7 @@ const itemForm = document.getElementById("itemForm");
 const titleInput = document.getElementById("titleInput");
 const categoryInput = document.getElementById("categoryInput");
 const imageInput = document.getElementById("imageInput");
+const imageFileInput = document.getElementById("imageFileInput");
 const noteInput = document.getElementById("noteInput");
 const cardGrid = document.getElementById("cardGrid");
 const searchInput = document.getElementById("searchInput");
@@ -13,6 +14,7 @@ let activeFilter = "Semua";
 let collections = [];
 let popupQueue = [];
 let isPopupShowing = false;
+let uploadedFormImage = "";
 
 (function injectPopupStyles() {
   if (document.getElementById("netkoleksi-popup-style")) return;
@@ -20,6 +22,26 @@ let isPopupShowing = false;
   const style = document.createElement("style");
   style.id = "netkoleksi-popup-style";
   style.textContent = `
+    .file-upload-label {
+      display: block;
+      font-size: 0.85rem;
+      color: #cfcfcf;
+      margin-top: 8px;
+      margin-bottom: 6px;
+    }
+
+    #imageFileInput {
+      width: 100%;
+      color: #e5e5e5;
+      background: #242424;
+      border: 1px dashed #4a4a4a;
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 0.85rem;
+      margin-bottom: 10px;
+      cursor: pointer;
+    }
+
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -187,6 +209,16 @@ let isPopupShowing = false;
       border-radius: 6px;
     }
 
+    .photo-btn {
+      background: #2b2b2b;
+      color: #ffffff;
+      border: 1px solid #444444;
+    }
+
+    .photo-btn:hover:not(:disabled) {
+      background: #383838;
+    }
+
     .card {
       animation: cardAppear 0.28s ease;
     }
@@ -211,6 +243,45 @@ let isPopupShowing = false;
   `;
   document.head.appendChild(style);
 })();
+
+// Kompres gambar file upload agar ringan dan aman disimpan
+function readFileAsCompressedDataUrl(file, maxWidth = 640, quality = 0.72) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / img.width);
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.onerror = reject;
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+if (imageFileInput) {
+  imageFileInput.addEventListener("change", async function () {
+    const file = imageFileInput.files && imageFileInput.files[0];
+    if (!file) {
+      uploadedFormImage = "";
+      return;
+    }
+    try {
+      uploadedFormImage = await readFileAsCompressedDataUrl(file);
+    } catch (err) {
+      uploadedFormImage = "";
+      showPopup("Gagal membaca file foto", "Error");
+    }
+  });
+}
 
 function setButtonLoading(btn, isLoading, loadingText) {
   if (!btn) return;
@@ -366,6 +437,37 @@ function getFilteredCollections() {
   });
 }
 
+// Pilih & simpan foto baru/pengganti untuk kartu film tertentu
+function updateFilmPhoto(id, btnEl) {
+  const filePicker = document.createElement("input");
+  filePicker.type = "file";
+  filePicker.accept = "image/*";
+
+  filePicker.addEventListener("change", async function () {
+    const file = filePicker.files && filePicker.files[0];
+    if (!file) return;
+
+    setButtonLoading(btnEl, true, "Mengupload...");
+    try {
+      const compressedDataUrl = await readFileAsCompressedDataUrl(file);
+      const response = await fetch(`${API_URL}/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image: compressedDataUrl })
+      });
+
+      if (response.ok) {
+        await fetchFilms();
+        showPopup("Foto film berhasil disimpan", "Berhasil");
+      }
+    } finally {
+      setButtonLoading(btnEl, false, "Foto");
+    }
+  });
+
+  filePicker.click();
+}
+
 function renderCards() {
   const filteredList = getFilteredCollections();
   cardGrid.innerHTML = "";
@@ -385,6 +487,7 @@ function renderCards() {
         : "";
 
     const hasImage = Boolean(item.image && item.image.trim() !== "");
+    const photoBtnLabel = hasImage ? "Ganti Foto" : "Tambah Foto";
 
     const card = document.createElement("article");
     card.className = hasImage ? "card" : "card card-no-image";
@@ -402,6 +505,7 @@ function renderCards() {
         <p>${item.note || "Belum ada catatan."}</p>
         <div class="card-actions">
           ${moveButtonHtml}
+          <button class="photo-btn" onclick="updateFilmPhoto(${item.id}, this)">${photoBtnLabel}</button>
           <button class="edit-btn" onclick="editNote(${item.id})">Edit Catatan</button>
           <button class="delete-btn" onclick="deleteItem(${item.id}, this)">Hapus</button>
         </div>
@@ -419,10 +523,12 @@ itemForm.addEventListener("submit", async function (event) {
   setButtonLoading(submitBtn, true, "Menyimpan...");
 
   try {
+    const finalImage = uploadedFormImage || imageInput.value.trim();
+
     const newItem = {
       title: titleInput.value.trim(),
       category: categoryInput.value,
-      image: imageInput.value.trim(),
+      image: finalImage,
       note: noteInput.value.trim()
     };
 
@@ -434,6 +540,7 @@ itemForm.addEventListener("submit", async function (event) {
 
     if (response.ok) {
       itemForm.reset();
+      uploadedFormImage = "";
       await fetchFilms();
       showPopup("Film telah ditambahkan", "Berhasil");
     }
