@@ -12,6 +12,7 @@ export default async function handler(req, res) {
     const updateData = {};
     if (req.body.category !== undefined) updateData.category = req.body.category;
     if (req.body.note !== undefined) updateData.note = req.body.note;
+    if (req.body.image !== undefined) updateData.image = req.body.image;
 
     const { data, error } = await supabase
       .from("films")
