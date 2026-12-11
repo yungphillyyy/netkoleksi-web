@@ -41,7 +41,7 @@ let isPopupShowing = false;
 
     .modal-box {
       width: 100%;
-      max-width: 380px;
+      max-width: 390px;
       background: #1b1b1b;
       color: #ffffff;
       border: 1px solid #333333;
@@ -74,10 +74,23 @@ let isPopupShowing = false;
     }
 
     .modal-title {
-      font-size: 1.15rem;
+      font-size: 1.12rem;
       font-weight: 700;
-      margin-bottom: 18px;
+      margin-bottom: 8px;
       line-height: 1.4;
+    }
+
+    .modal-subtitle {
+      font-size: 0.9rem;
+      color: #bdbdbd;
+      margin-bottom: 20px;
+      line-height: 1.45;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
     }
 
     .modal-ok-btn {
@@ -85,7 +98,7 @@ let isPopupShowing = false;
       color: #ffffff;
       border: none;
       border-radius: 8px;
-      padding: 10px 28px;
+      padding: 10px 24px;
       font-size: 0.95rem;
       font-weight: 600;
       cursor: pointer;
@@ -97,7 +110,25 @@ let isPopupShowing = false;
       transform: translateY(-1px);
     }
 
-    .modal-ok-btn:active {
+    .modal-cancel-btn {
+      background: #2f2f2f;
+      color: #ffffff;
+      border: 1px solid #454545;
+      border-radius: 8px;
+      padding: 10px 20px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease;
+    }
+
+    .modal-cancel-btn:hover {
+      background: #3b3b3b;
+      transform: translateY(-1px);
+    }
+
+    .modal-ok-btn:active,
+    .modal-cancel-btn:active {
       transform: scale(0.97);
     }
 
@@ -126,8 +157,8 @@ let isPopupShowing = false;
   document.head.appendChild(style);
 })();
 
-function showPopup(message, label = "Informasi") {
-  popupQueue.push({ message, label });
+function showPopup(message, label = "Informasi", subtitle = "") {
+  popupQueue.push({ message, label, subtitle });
   if (!isPopupShowing) {
     processNextPopup();
   }
@@ -140,7 +171,7 @@ function processNextPopup() {
   }
 
   isPopupShowing = true;
-  const { message, label } = popupQueue.shift();
+  const { message, label, subtitle } = popupQueue.shift();
 
   const backdrop = document.createElement("div");
   backdrop.className = "modal-backdrop";
@@ -148,7 +179,10 @@ function processNextPopup() {
     <div class="modal-box" role="dialog" aria-modal="true">
       <div class="modal-badge">${label}</div>
       <div class="modal-title">${message}</div>
-      <button type="button" class="modal-ok-btn">Oke</button>
+      ${subtitle ? `<div class="modal-subtitle">${subtitle}</div>` : ""}
+      <div class="modal-actions">
+        <button type="button" class="modal-ok-btn">Oke</button>
+      </div>
     </div>
   `;
 
@@ -174,6 +208,50 @@ function processNextPopup() {
     if (e.target === backdrop) {
       closePopup();
     }
+  });
+}
+
+function askDeleteConfirmation(filmTitle) {
+  return new Promise((resolve) => {
+    const backdrop = document.createElement("div");
+    backdrop.className = "modal-backdrop";
+    backdrop.innerHTML = `
+      <div class="modal-box" role="dialog" aria-modal="true">
+        <div class="modal-badge">Konfirmasi Hapus</div>
+        <div class="modal-title">Apakah Anda yakin ingin menghapus film ini?</div>
+        <div class="modal-subtitle">"${filmTitle || "Film terpilih"}" akan dihapus dari daftar.</div>
+        <div class="modal-actions">
+          <button type="button" class="modal-cancel-btn">Batal</button>
+          <button type="button" class="modal-ok-btn">Ya, Hapus</button>
+        </div>
+      </div>
+    `;
+
+    document.body.appendChild(backdrop);
+
+    requestAnimationFrame(() => {
+      backdrop.classList.add("show");
+    });
+
+    const cancelBtn = backdrop.querySelector(".modal-cancel-btn");
+    const confirmBtn = backdrop.querySelector(".modal-ok-btn");
+    confirmBtn.focus();
+
+    function finish(confirmed) {
+      backdrop.classList.remove("show");
+      setTimeout(() => {
+        backdrop.remove();
+        resolve(confirmed);
+      }, 220);
+    }
+
+    cancelBtn.addEventListener("click", () => finish(false));
+    confirmBtn.addEventListener("click", () => finish(true));
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) {
+        finish(false);
+      }
+    });
   });
 }
 
@@ -288,8 +366,12 @@ async function moveToLiked(id) {
   }
 }
 
-// Hapus film lewat API (DELETE)
+// Hapus film lewat API (DELETE) dengan konfirmasi
 async function deleteItem(id) {
+  const targetFilm = collections.find((item) => item.id === id);
+  const confirmed = await askDeleteConfirmation(targetFilm?.title);
+  if (!confirmed) return;
+
   const response = await fetch(`${API_URL}/${id}`, {
     method: "DELETE"
   });
