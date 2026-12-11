@@ -1,6 +1,18 @@
 const API_URL = "/api/films";
-const COLLECTION_TYPE = document.body.dataset.collection === "anime" ? "anime" : "film";
-const ANIME_TAG = " [ANIME]";
+const COLLECTION_TYPE = ["anime", "series"].includes(document.body.dataset.collection)
+  ? document.body.dataset.collection
+  : "film";
+
+const COLLECTION_TAGS = {
+  anime: " [ANIME]",
+  series: " [SERIES]"
+};
+
+const COLLECTION_LABELS = {
+  film: { singular: "film", button: "Simpan Film", liked: "Film Suka" },
+  anime: { singular: "anime", button: "Simpan Anime", liked: "Anime Suka" },
+  series: { singular: "serial", button: "Simpan Serial", liked: "Series Suka" }
+};
 
 const itemForm = document.getElementById("itemForm");
 const titleInput = document.getElementById("titleInput");
@@ -648,7 +660,7 @@ function processNextPopup() {
 }
 
 function askDeleteConfirmation(itemTitle) {
-  const itemWord = COLLECTION_TYPE === "anime" ? "anime" : "film";
+  const itemWord = COLLECTION_LABELS[COLLECTION_TYPE].singular;
   return new Promise((resolve) => {
     const backdrop = document.createElement("div");
     backdrop.className = "modal-backdrop";
@@ -704,6 +716,15 @@ function askDeleteConfirmation(itemTitle) {
   });
 }
 
+function detectCollectionFromTitle(rawTitle = "") {
+  for (const [type, tag] of Object.entries(COLLECTION_TAGS)) {
+    if (rawTitle.endsWith(tag)) {
+      return { type, cleanTitle: rawTitle.slice(0, -tag.length) };
+    }
+  }
+  return { type: "film", cleanTitle: rawTitle };
+}
+
 async function fetchFilms() {
   if (!cardGrid) return;
 
@@ -716,15 +737,11 @@ async function fetchFilms() {
     }
 
     collections = result
-      .filter((item) => {
-        const rawTitle = item.title || "";
-        const isAnime = rawTitle.endsWith(ANIME_TAG);
-        return COLLECTION_TYPE === "anime" ? isAnime : !isAnime;
+      .map((item) => {
+        const { type, cleanTitle } = detectCollectionFromTitle(item.title || "");
+        return { ...item, _collectionType: type, title: cleanTitle };
       })
-      .map((item) => ({
-        ...item,
-        title: (item.title || "").replace(ANIME_TAG, "")
-      }));
+      .filter((item) => item._collectionType === COLLECTION_TYPE);
 
     renderCards();
   } catch (error) {
@@ -800,7 +817,7 @@ function renderCards() {
   cardGrid.innerHTML = "";
 
   if (filteredList.length === 0) {
-    const emptyLabel = COLLECTION_TYPE === "anime" ? "anime" : "film";
+    const emptyLabel = COLLECTION_LABELS[COLLECTION_TYPE].singular;
     cardGrid.innerHTML = `<p class="empty-text">Belum ada ${emptyLabel} di daftar ini.</p>`;
     return;
   }
@@ -849,13 +866,14 @@ if (itemForm) {
     event.preventDefault();
 
     const submitBtn = itemForm.querySelector('button[type="submit"]');
-    const defaultBtnText = COLLECTION_TYPE === "anime" ? "Simpan Anime" : "Simpan Film";
+    const labelConfig = COLLECTION_LABELS[COLLECTION_TYPE];
     setButtonLoading(submitBtn, true, "Menyimpan...");
 
     try {
       const finalImage = uploadedFormImage || imageInput.value.trim();
       const rawTitle = titleInput.value.trim();
-      const storedTitle = COLLECTION_TYPE === "anime" ? `${rawTitle}${ANIME_TAG}` : rawTitle;
+      const tag = COLLECTION_TAGS[COLLECTION_TYPE] || "";
+      const storedTitle = `${rawTitle}${tag}`;
 
       const newItem = {
         title: storedTitle,
@@ -874,19 +892,20 @@ if (itemForm) {
         itemForm.reset();
         uploadedFormImage = "";
         await fetchFilms();
-        showPopup(
-          COLLECTION_TYPE === "anime" ? "Anime telah ditambahkan" : "Film telah ditambahkan",
-          "Berhasil"
-        );
+        const successMsg =
+          labelConfig.singular.charAt(0).toUpperCase() +
+          labelConfig.singular.slice(1) +
+          " telah ditambahkan";
+        showPopup(successMsg, "Berhasil");
       }
     } finally {
-      setButtonLoading(submitBtn, false, defaultBtnText);
+      setButtonLoading(submitBtn, false, labelConfig.button);
     }
   });
 }
 
 async function moveToLiked(id) {
-  const targetCategory = COLLECTION_TYPE === "anime" ? "Anime Suka" : "Film Suka";
+  const targetCategory = COLLECTION_LABELS[COLLECTION_TYPE].liked;
   const response = await fetch(`${API_URL}/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
@@ -918,10 +937,10 @@ async function deleteItem(id, btnEl) {
         await new Promise((resolve) => setTimeout(resolve, 240));
       }
       await fetchFilms();
-      showPopup(
-        COLLECTION_TYPE === "anime" ? "Anime telah dihapus" : "Film telah dihapus",
-        "Dihapus"
-      );
+      const singular = COLLECTION_LABELS[COLLECTION_TYPE].singular;
+      const deletedMsg =
+        singular.charAt(0).toUpperCase() + singular.slice(1) + " telah dihapus";
+      showPopup(deletedMsg, "Dihapus");
     }
   } finally {
     setButtonLoading(btnEl, false, "Hapus");
