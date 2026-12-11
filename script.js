@@ -15,6 +15,13 @@ let collections = [];
 let popupQueue = [];
 let isPopupShowing = false;
 let uploadedFormImage = "";
+let activePhotoTarget = null;
+
+const hiddenPhotoPicker = document.createElement("input");
+hiddenPhotoPicker.type = "file";
+hiddenPhotoPicker.accept = "image/*";
+hiddenPhotoPicker.style.display = "none";
+document.body.appendChild(hiddenPhotoPicker);
 
 (function injectPopupStyles() {
   if (document.getElementById("netkoleksi-popup-style")) return;
@@ -244,7 +251,6 @@ let uploadedFormImage = "";
   document.head.appendChild(style);
 })();
 
-// Kompres gambar file upload agar ringan dan aman disimpan
 function readFileAsCompressedDataUrl(file, maxWidth = 640, quality = 0.72) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -437,35 +443,41 @@ function getFilteredCollections() {
   });
 }
 
-// Pilih & simpan foto baru/pengganti untuk kartu film tertentu
-function updateFilmPhoto(id, btnEl) {
-  const filePicker = document.createElement("input");
-  filePicker.type = "file";
-  filePicker.accept = "image/*";
+hiddenPhotoPicker.addEventListener("change", async function () {
+  const file = hiddenPhotoPicker.files && hiddenPhotoPicker.files[0];
+  const currentTarget = activePhotoTarget;
+  hiddenPhotoPicker.value = "";
+  activePhotoTarget = null;
 
-  filePicker.addEventListener("change", async function () {
-    const file = filePicker.files && filePicker.files[0];
-    if (!file) return;
+  if (!file || !currentTarget) return;
 
-    setButtonLoading(btnEl, true, "Mengupload...");
-    try {
-      const compressedDataUrl = await readFileAsCompressedDataUrl(file);
-      const response = await fetch(`${API_URL}/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image: compressedDataUrl })
-      });
+  const { id, btnEl } = currentTarget;
+  setButtonLoading(btnEl, true, "Mengupload...");
 
-      if (response.ok) {
-        await fetchFilms();
-        showPopup("Foto film berhasil disimpan", "Berhasil");
-      }
-    } finally {
-      setButtonLoading(btnEl, false, "Foto");
+  try {
+    const compressedDataUrl = await readFileAsCompressedDataUrl(file);
+    const response = await fetch(`${API_URL}/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image: compressedDataUrl })
+    });
+
+    if (response.ok) {
+      collections = collections.map((item) =>
+        String(item.id) === String(id) ? { ...item, image: compressedDataUrl } : item
+      );
+      renderCards();
+      await fetchFilms();
+      showPopup("Foto film berhasil disimpan", "Berhasil");
     }
-  });
+  } finally {
+    setButtonLoading(btnEl, false, "Foto");
+  }
+});
 
-  filePicker.click();
+function updateFilmPhoto(id, btnEl) {
+  activePhotoTarget = { id, btnEl };
+  hiddenPhotoPicker.click();
 }
 
 function renderCards() {
