@@ -1,0 +1,23 @@
+[
+  {
+    "id": 1796569684137,
+    "title": "Street Fighter",
+    "category": "Film Suka",
+    "image": "https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?auto=format&fit=crop&w=600&q=80",
+    "note": ""
+  },
+  {
+    "id": 1796569301179,
+    "title": "Avangers Doomsday",
+    "category": "Tonton Nanti",
+    "image": "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=600&q=80",
+    "note": "Nanti nonton di tanggal 19 december di bioskop jam 20:30"
+  },
+  {
+    "id": 1796569233425,
+    "title": "Dune",
+    "category": "Tonton Nanti",
+    "image": "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=600&q=80",
+    "note": ""
+  }
+]

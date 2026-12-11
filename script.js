@@ -12,6 +12,99 @@ const filterButtons = document.querySelectorAll(".filter-btn");
 let activeFilter = "Semua";
 let collections = [];
 
+// Pasang gaya animasi & notifikasi otomatis
+(function injectFeedbackStyles() {
+  if (document.getElementById("netkoleksi-feedback-style")) return;
+
+  const style = document.createElement("style");
+  style.id = "netkoleksi-feedback-style";
+  style.textContent = `
+    .toast-container {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .toast-box {
+      background: #1c1c1c;
+      color: #ffffff;
+      border-left: 4px solid #e50914;
+      padding: 12px 16px;
+      border-radius: 8px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+      font-size: 0.92rem;
+      opacity: 0;
+      transform: translateY(16px) scale(0.96);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    .toast-box.show {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .toast-box.hide {
+      opacity: 0;
+      transform: translateY(10px) scale(0.96);
+    }
+
+    .card {
+      animation: cardAppear 0.28s ease;
+    }
+
+    .card.card-removing {
+      opacity: 0;
+      transform: scale(0.92) translateY(8px);
+      transition: opacity 0.24s ease, transform 0.24s ease;
+      pointer-events: none;
+    }
+
+    @keyframes cardAppear {
+      from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.97);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+  `;
+  document.head.appendChild(style);
+})();
+
+function showToast(message) {
+  let container = document.getElementById("toastContainer");
+  if (!container) {
+    container = document.createElement("div");
+    container.id = "toastContainer";
+    container.className = "toast-container";
+    document.body.appendChild(container);
+  }
+
+  const toast = document.createElement("div");
+  toast.className = "toast-box";
+  toast.textContent = message;
+  container.appendChild(toast);
+
+  requestAnimationFrame(() => {
+    toast.classList.add("show");
+  });
+
+  setTimeout(() => {
+    toast.classList.remove("show");
+    toast.classList.add("hide");
+    setTimeout(() => {
+      toast.remove();
+    }, 260);
+  }, 2400);
+}
+
 // Ambil data terbaru dari API
 async function fetchFilms() {
   try {
@@ -61,6 +154,7 @@ function renderCards() {
 
     const card = document.createElement("article");
     card.className = "card";
+    card.dataset.id = item.id;
     card.innerHTML = `
       <img src="${item.image}" alt="${item.title}" />
       <div class="card-body">
@@ -103,7 +197,8 @@ itemForm.addEventListener("submit", async function (event) {
 
   if (response.ok) {
     itemForm.reset();
-    fetchFilms();
+    await fetchFilms();
+    showToast("Film telah ditambahkan");
   }
 });
 
@@ -116,7 +211,8 @@ async function moveToLiked(id) {
   });
 
   if (response.ok) {
-    fetchFilms();
+    await fetchFilms();
+    showToast("Film dipindahkan ke Film Suka");
   }
 }
 
@@ -127,7 +223,13 @@ async function deleteItem(id) {
   });
 
   if (response.ok) {
-    fetchFilms();
+    const cardEl = cardGrid.querySelector(`.card[data-id="${id}"]`);
+    if (cardEl) {
+      cardEl.classList.add("card-removing");
+      await new Promise((resolve) => setTimeout(resolve, 240));
+    }
+    await fetchFilms();
+    showToast("Film telah dihapus");
   }
 }
 
@@ -157,7 +259,8 @@ async function editNote(id) {
   });
 
   if (response.ok) {
-    fetchFilms();
+    await fetchFilms();
+    showToast("Catatan film diperbarui");
   }
 }
 
