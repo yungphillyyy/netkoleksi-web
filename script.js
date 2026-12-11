@@ -87,6 +87,117 @@ document.body.appendChild(hiddenPhotoPicker);
       opacity: 1;
     }
 
+    .crop-modal-box {
+      width: 100%;
+      max-width: 460px;
+      background: #1b1b1b;
+      color: #ffffff;
+      border: 1px solid #333333;
+      border-radius: 12px;
+      padding: 20px;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
+      transform: scale(0.92) translateY(10px);
+      opacity: 0;
+      transition: transform 0.22s ease, opacity 0.22s ease;
+    }
+
+    .modal-backdrop.show .crop-modal-box {
+      transform: scale(1) translateY(0);
+      opacity: 1;
+    }
+
+    .crop-ratio-bar {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .crop-ratio-btn {
+      background: #282828;
+      color: #e0e0e0;
+      border: 1px solid #444444;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .crop-ratio-btn.active {
+      background: #e50914;
+      border-color: #e50914;
+      color: #ffffff;
+    }
+
+    .crop-stage {
+      position: relative;
+      width: 100%;
+      height: 290px;
+      background: #0d0d0d;
+      border-radius: 10px;
+      overflow: hidden;
+      margin-bottom: 12px;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .crop-img {
+      position: absolute;
+      top: 0;
+      left: 0;
+      max-width: none;
+      pointer-events: none;
+    }
+
+    .crop-dim-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.58);
+      pointer-events: none;
+    }
+
+    .crop-box {
+      position: absolute;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
+      cursor: move;
+      touch-action: none;
+    }
+
+    .crop-box-label {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      background: rgba(0, 0, 0, 0.7);
+      color: #fff;
+      font-size: 0.7rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      pointer-events: none;
+    }
+
+    .crop-handle {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      right: -7px;
+      bottom: -7px;
+      background: #e50914;
+      border: 2px solid #ffffff;
+      border-radius: 50%;
+      cursor: nwse-resize;
+      touch-action: none;
+    }
+
+    .crop-hint {
+      font-size: 0.8rem;
+      color: #b5b5b5;
+      margin-bottom: 14px;
+    }
+
     .modal-badge {
       display: inline-block;
       background: rgba(229, 9, 20, 0.16);
@@ -251,24 +362,204 @@ document.body.appendChild(hiddenPhotoPicker);
   document.head.appendChild(style);
 })();
 
-function readFileAsCompressedDataUrl(file, maxWidth = 420, quality = 0.6) {
-  return new Promise((resolve, reject) => {
+// Membuka modal crop interaktif agar pengguna bisa memilih bagian gambar
+function openCropModalForFile(file, maxOutputWidth = 420, quality = 0.65) {
+  return new Promise((resolve) => {
     const reader = new FileReader();
     reader.onload = () => {
       const img = new Image();
       img.onload = () => {
-        const scale = Math.min(1, maxWidth / img.width);
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.round(img.width * scale));
-        canvas.height = Math.max(1, Math.round(img.height * scale));
-        const ctx = canvas.getContext("2d");
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL("image/jpeg", quality));
+        const backdrop = document.createElement("div");
+        backdrop.className = "modal-backdrop";
+        backdrop.innerHTML = `
+          <div class="crop-modal-box" role="dialog" aria-modal="true">
+            <div class="modal-badge">Crop Foto</div>
+            <div class="modal-title">Pilih bagian foto yang mau dipakai</div>
+            <div class="crop-ratio-bar">
+              <button type="button" class="crop-ratio-btn active" data-ratio="1.777">16:9</button>
+              <button type="button" class="crop-ratio-btn" data-ratio="0.667">2:3 Poster</button>
+              <button type="button" class="crop-ratio-btn" data-ratio="free">Bebas</button>
+            </div>
+            <div class="crop-stage">
+              <img class="crop-img" src="${img.src}" alt="Preview Crop" />
+              <div class="crop-box">
+                <span class="crop-box-label">Area Crop</span>
+                <div class="crop-handle" title="Ubah ukuran"></div>
+              </div>
+            </div>
+            <div class="crop-hint">Geser kotak putih untuk memilih bagian, tarik titik merah di pojok untuk mengubah ukuran.</div>
+            <div class="modal-actions">
+              <button type="button" class="modal-cancel-btn">Batal</button>
+              <button type="button" class="modal-ok-btn">Potong & Gunakan</button>
+            </div>
+          </div>
+        `;
+
+        document.body.appendChild(backdrop);
+        requestAnimationFrame(() => backdrop.classList.add("show"));
+
+        const stage = backdrop.querySelector(".crop-stage");
+        const cropImg = backdrop.querySelector(".crop-img");
+        const cropBox = backdrop.querySelector(".crop-box");
+        const handle = backdrop.querySelector(".crop-handle");
+        const ratioBtns = backdrop.querySelectorAll(".crop-ratio-btn");
+        const cancelBtn = backdrop.querySelector(".modal-cancel-btn");
+        const confirmBtn = backdrop.querySelector(".modal-ok-btn");
+
+        const stageW = stage.clientWidth || 418;
+        const stageH = stage.clientHeight || 290;
+
+        const imgScale = Math.min(stageW / img.naturalWidth, stageH / img.naturalHeight);
+        const dispW = img.naturalWidth * imgScale;
+        const dispH = img.naturalHeight * imgScale;
+        const offsetX = (stageW - dispW) / 2;
+        const offsetY = (stageH - dispH) / 2;
+
+        cropImg.style.width = `${dispW}px`;
+        cropImg.style.height = `${dispH}px`;
+        cropImg.style.left = `${offsetX}px`;
+        cropImg.style.top = `${offsetY}px`;
+
+        let lockedRatio = 16 / 9;
+        let box = { x: offsetX, y: offsetY, w: dispW, h: dispH };
+
+        function applyRatio(ratioVal) {
+          lockedRatio = ratioVal === "free" ? null : Number(ratioVal);
+          let w = dispW * 0.85;
+          let h = lockedRatio ? w / lockedRatio : dispH * 0.85;
+
+          if (h > dispH * 0.9) {
+            h = dispH * 0.9;
+            w = lockedRatio ? h * lockedRatio : w;
+          }
+          if (w > dispW * 0.9) {
+            w = dispW * 0.9;
+            h = lockedRatio ? w / lockedRatio : h;
+          }
+
+          box = {
+            x: offsetX + (dispW - w) / 2,
+            y: offsetY + (dispH - h) / 2,
+            w,
+            h
+          };
+          renderBox();
+        }
+
+        function renderBox() {
+          box.w = Math.max(40, Math.min(box.w, offsetX + dispW - box.x));
+          box.h = Math.max(40, Math.min(box.h, offsetY + dispH - box.y));
+          box.x = Math.max(offsetX, Math.min(box.x, offsetX + dispW - box.w));
+          box.y = Math.max(offsetY, Math.min(box.y, offsetY + dispH - box.h));
+
+          cropBox.style.left = `${box.x}px`;
+          cropBox.style.top = `${box.y}px`;
+          cropBox.style.width = `${box.w}px`;
+          cropBox.style.height = `${box.h}px`;
+        }
+
+        applyRatio("1.777");
+
+        ratioBtns.forEach((btn) => {
+          btn.addEventListener("click", () => {
+            ratioBtns.forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            applyRatio(btn.dataset.ratio);
+          });
+        });
+
+        let dragMode = null;
+        let startPointer = { x: 0, y: 0 };
+        let startBox = { ...box };
+
+        function onPointerDown(mode, e) {
+          e.preventDefault();
+          e.stopPropagation();
+          dragMode = mode;
+          startPointer = { x: e.clientX, y: e.clientY };
+          startBox = { ...box };
+        }
+
+        cropBox.addEventListener("pointerdown", (e) => onPointerDown("move", e));
+        handle.addEventListener("pointerdown", (e) => onPointerDown("resize", e));
+
+        function onPointerMove(e) {
+          if (!dragMode) return;
+          const dx = e.clientX - startPointer.x;
+          const dy = e.clientY - startPointer.y;
+
+          if (dragMode === "move") {
+            box.x = Math.max(
+              offsetX,
+              Math.min(startBox.x + dx, offsetX + dispW - startBox.w)
+            );
+            box.y = Math.max(
+              offsetY,
+              Math.min(startBox.y + dy, offsetY + dispH - startBox.h)
+            );
+          } else if (dragMode === "resize") {
+            let newW = Math.max(40, startBox.w + dx);
+            let newH = lockedRatio ? newW / lockedRatio : Math.max(40, startBox.h + dy);
+
+            if (box.x + newW > offsetX + dispW) {
+              newW = offsetX + dispW - box.x;
+              if (lockedRatio) newH = newW / lockedRatio;
+            }
+            if (box.y + newH > offsetY + dispH) {
+              newH = offsetY + dispH - box.y;
+              if (lockedRatio) newW = newH * lockedRatio;
+            }
+
+            box.w = newW;
+            box.h = newH;
+          }
+
+          renderBox();
+        }
+
+        function onPointerUp() {
+          dragMode = null;
+        }
+
+        window.addEventListener("pointermove", onPointerMove);
+        window.addEventListener("pointerup", onPointerUp);
+
+        function cleanup(resultDataUrl) {
+          window.removeEventListener("pointermove", onPointerMove);
+          window.removeEventListener("pointerup", onPointerUp);
+          backdrop.classList.remove("show");
+          setTimeout(() => {
+            backdrop.remove();
+            resolve(resultDataUrl);
+          }, 220);
+        }
+
+        cancelBtn.addEventListener("click", () => cleanup(null));
+        backdrop.addEventListener("click", (e) => {
+          if (e.target === backdrop) cleanup(null);
+        });
+
+        confirmBtn.addEventListener("click", () => {
+          const sx = Math.max(0, Math.round((box.x - offsetX) / imgScale));
+          const sy = Math.max(0, Math.round((box.y - offsetY) / imgScale));
+          const sw = Math.max(1, Math.round(box.w / imgScale));
+          const sh = Math.max(1, Math.round(box.h / imgScale));
+
+          const scaleOut = Math.min(1, maxOutputWidth / sw);
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(sw * scaleOut));
+          canvas.height = Math.max(1, Math.round(sh * scaleOut));
+
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+
+          cleanup(canvas.toDataURL("image/jpeg", quality));
+        });
       };
-      img.onerror = reject;
+      img.onerror = () => resolve(null);
       img.src = reader.result;
     };
-    reader.onerror = reject;
+    reader.onerror = () => resolve(null);
     reader.readAsDataURL(file);
   });
 }
@@ -280,12 +571,15 @@ if (imageFileInput) {
       uploadedFormImage = "";
       return;
     }
-    try {
-      uploadedFormImage = await readFileAsCompressedDataUrl(file);
-    } catch (err) {
+
+    const croppedUrl = await openCropModalForFile(file);
+    if (!croppedUrl) {
+      imageFileInput.value = "";
       uploadedFormImage = "";
-      showPopup("Gagal membaca file foto", "Error");
+      return;
     }
+
+    uploadedFormImage = croppedUrl;
   });
 }
 
@@ -451,15 +745,17 @@ hiddenPhotoPicker.addEventListener("change", async function () {
 
   if (!file || !currentTarget) return;
 
+  const croppedDataUrl = await openCropModalForFile(file);
+  if (!croppedDataUrl) return;
+
   const { id, btnEl } = currentTarget;
   setButtonLoading(btnEl, true, "Mengupload...");
 
   try {
-    const compressedDataUrl = await readFileAsCompressedDataUrl(file);
     const response = await fetch(`${API_URL}/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ image: compressedDataUrl })
+      body: JSON.stringify({ image: croppedDataUrl })
     });
 
     const data = await response.json().catch(() => ({}));
@@ -473,7 +769,7 @@ hiddenPhotoPicker.addEventListener("change", async function () {
     }
 
     collections = collections.map((item) =>
-      String(item.id) === String(id) ? { ...item, image: compressedDataUrl } : item
+      String(item.id) === String(id) ? { ...item, image: croppedDataUrl } : item
     );
     renderCards();
     await fetchFilms();
@@ -504,140 +800,3 @@ function renderCards() {
       item.category === "Tonton Nanti" ? "badge badge-watch-later" : "badge";
 
     const moveButtonHtml =
-      item.category === "Tonton Nanti"
-        ? `<button class="move-btn" onclick="moveToLiked(${item.id})">Pindah ke Suka</button>`
-        : "";
-
-    const hasImage = Boolean(item.image && item.image.trim() !== "");
-    const photoBtnLabel = hasImage ? "Ganti Foto" : "Tambah Foto";
-
-    const card = document.createElement("article");
-    card.className = hasImage ? "card" : "card card-no-image";
-    card.dataset.id = item.id;
-
-    const topMediaHtml = hasImage
-      ? `<img src="${item.image}" alt="${item.title}" />`
-      : `<div class="no-poster-banner"><span>Tanpa Poster</span><span class="no-poster-tag">Mode Teks</span></div>`;
-
-    card.innerHTML = `
-      ${topMediaHtml}
-      <div class="card-body">
-        <span class="${badgeClass}">${item.category.toUpperCase()}</span>
-        <h3>${item.title}</h3>
-        <p>${item.note || "Belum ada catatan."}</p>
-        <div class="card-actions">
-          ${moveButtonHtml}
-          <button class="photo-btn" onclick="updateFilmPhoto(${item.id}, this)">${photoBtnLabel}</button>
-          <button class="edit-btn" onclick="editNote(${item.id})">Edit Catatan</button>
-          <button class="delete-btn" onclick="deleteItem(${item.id}, this)">Hapus</button>
-        </div>
-      </div>
-    `;
-
-    cardGrid.appendChild(card);
-  });
-}
-
-itemForm.addEventListener("submit", async function (event) {
-  event.preventDefault();
-
-  const submitBtn = itemForm.querySelector('button[type="submit"]');
-  setButtonLoading(submitBtn, true, "Menyimpan...");
-
-  try {
-    const finalImage = uploadedFormImage || imageInput.value.trim();
-
-    const newItem = {
-      title: titleInput.value.trim(),
-      category: categoryInput.value,
-      image: finalImage,
-      note: noteInput.value.trim()
-    };
-
-    const response = await fetch(API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(newItem)
-    });
-
-    if (response.ok) {
-      itemForm.reset();
-      uploadedFormImage = "";
-      await fetchFilms();
-      showPopup("Film telah ditambahkan", "Berhasil");
-    }
-  } finally {
-    setButtonLoading(submitBtn, false, "Simpan Film");
-  }
-});
-
-async function moveToLiked(id) {
-  const response = await fetch(`${API_URL}/${id}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ category: "Film Suka" })
-  });
-
-  if (response.ok) {
-    await fetchFilms();
-    showPopup("Film dipindahkan ke Film Suka", "Diperbarui");
-  }
-}
-
-async function deleteItem(id, btnEl) {
-  const targetFilm = collections.find((item) => item.id === id);
-  const confirmed = await askDeleteConfirmation(targetFilm?.title);
-  if (!confirmed) return;
-
-  setButtonLoading(btnEl, true, "Menghapus...");
-
-  try {
-    const response = await fetch(`${API_URL}/${id}`, {
-      method: "DELETE"
-    });
-
-    if (response.ok) {
-      const cardEl = cardGrid.querySelector(`.card[data-id="${id}"]`);
-      if (cardEl) {
-        cardEl.classList.add("card-removing");
-        await new Promise((resolve) => setTimeout(resolve, 240));
-      }
-      await fetchFilms();
-      showPopup("Film telah dihapus", "Dihapus");
-    }
-  } finally {
-    setButtonLoading(btnEl, false, "Hapus");
-  }
-}
-
-searchInput.addEventListener("input", renderCards);
-
-filterButtons.forEach((btn) => {
-  btn.addEventListener("click", function () {
-    filterButtons.forEach((b) => b.classList.remove("active"));
-    btn.classList.add("active");
-    activeFilter = btn.dataset.filter;
-    renderCards();
-  });
-});
-
-async function editNote(id) {
-  const targetFilm = collections.find((item) => item.id === id);
-  if (!targetFilm) return;
-
-  const updatedNote = prompt("Tulis catatan baru untuk film ini:", targetFilm.note || "");
-  if (updatedNote === null) return;
-
-  const response = await fetch(`${API_URL}/${id}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ note: updatedNote.trim() })
-  });
-
-  if (response.ok) {
-    await fetchFilms();
-    showPopup("Catatan film diperbarui", "Diperbarui");
-  }
-}
-
-fetchFilms();
