@@ -251,7 +251,7 @@ document.body.appendChild(hiddenPhotoPicker);
   document.head.appendChild(style);
 })();
 
-function readFileAsCompressedDataUrl(file, maxWidth = 640, quality = 0.72) {
+function readFileAsCompressedDataUrl(file, maxWidth = 420, quality = 0.6) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -462,16 +462,26 @@ hiddenPhotoPicker.addEventListener("change", async function () {
       body: JSON.stringify({ image: compressedDataUrl })
     });
 
-    if (response.ok) {
-      collections = collections.map((item) =>
-        String(item.id) === String(id) ? { ...item, image: compressedDataUrl } : item
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      showPopup(
+        data?.error || `Gagal mengganti foto (kode ${response.status})`,
+        "Gagal"
       );
-      renderCards();
-      await fetchFilms();
-      showPopup("Foto film berhasil disimpan", "Berhasil");
+      return;
     }
+
+    collections = collections.map((item) =>
+      String(item.id) === String(id) ? { ...item, image: compressedDataUrl } : item
+    );
+    renderCards();
+    await fetchFilms();
+    showPopup("Foto film berhasil disimpan", "Berhasil");
+  } catch (err) {
+    showPopup("Terjadi kesalahan saat menyimpan foto", "Error");
   } finally {
-    setButtonLoading(btnEl, false, "Foto");
+    setButtonLoading(btnEl, false, "Ganti Foto");
   }
 });
 
