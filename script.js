@@ -14,7 +14,6 @@ let collections = [];
 let popupQueue = [];
 let isPopupShowing = false;
 
-// Pasang gaya modal pop-up, loading & animasi kartu otomatis
 (function injectPopupStyles() {
   if (document.getElementById("netkoleksi-popup-style")) return;
 
@@ -224,7 +223,8 @@ function processNextPopup() {
   backdrop.innerHTML = `
     <div class="modal-box" role="dialog" aria-modal="true">
       <div class="modal-badge">${label}</div>
-      <div class="modal-title">${message}</div>${subtitle ? `<div class="modal-subtitle">${subtitle}</div>` : ""}
+      <div class="modal-title">${message}</div>
+      ${subtitle ? `<div class="modal-subtitle">${subtitle}</div>` : ""}
       <div class="modal-actions">
         <button type="button" class="modal-ok-btn">Oke</button>
       </div>
@@ -312,7 +312,6 @@ function askDeleteConfirmation(filmTitle) {
   });
 }
 
-// Ambil data terbaru dari API
 async function fetchFilms() {
   try {
     const response = await fetch(API_URL);
@@ -380,7 +379,6 @@ function renderCards() {
   });
 }
 
-// Kirim film baru ke API (POST)
 itemForm.addEventListener("submit", async function (event) {
   event.preventDefault();
 
@@ -416,7 +414,6 @@ itemForm.addEventListener("submit", async function (event) {
   }
 });
 
-// Ubah kategori lewat API (PATCH)
 async function moveToLiked(id) {
   const response = await fetch(`${API_URL}/${id}`, {
     method: "PATCH",
@@ -430,7 +427,6 @@ async function moveToLiked(id) {
   }
 }
 
-// Hapus film lewat API (DELETE) dengan konfirmasi & loading
 async function deleteItem(id, btnEl) {
   const targetFilm = collections.find((item) => item.id === id);
   const confirmed = await askDeleteConfirmation(targetFilm?.title);
@@ -444,4 +440,47 @@ async function deleteItem(id, btnEl) {
     });
 
     if (response.ok) {
-      const cardEl = cardGrid.querySelector(`.card
+      const cardEl = cardGrid.querySelector(`.card[data-id="${id}"]`);
+      if (cardEl) {
+        cardEl.classList.add("card-removing");
+        await new Promise((resolve) => setTimeout(resolve, 240));
+      }
+      await fetchFilms();
+      showPopup("Film telah dihapus", "Dihapus");
+    }
+  } finally {
+    setButtonLoading(btnEl, false, "Hapus");
+  }
+}
+
+searchInput.addEventListener("input", renderCards);
+
+filterButtons.forEach((btn) => {
+  btn.addEventListener("click", function () {
+    filterButtons.forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    activeFilter = btn.dataset.filter;
+    renderCards();
+  });
+});
+
+async function editNote(id) {
+  const targetFilm = collections.find((item) => item.id === id);
+  if (!targetFilm) return;
+
+  const updatedNote = prompt("Tulis catatan baru untuk film ini:", targetFilm.note || "");
+  if (updatedNote === null) return;
+
+  const response = await fetch(`${API_URL}/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ note: updatedNote.trim() })
+  });
+
+  if (response.ok) {
+    await fetchFilms();
+    showPopup("Catatan film diperbarui", "Diperbarui");
+  }
+}
+
+fetchFilms();
