@@ -14,7 +14,7 @@ let collections = [];
 let popupQueue = [];
 let isPopupShowing = false;
 
-// Pasang gaya modal pop-up & animasi kartu otomatis
+// Pasang gaya modal pop-up, loading & animasi kartu otomatis
 (function injectPopupStyles() {
   if (document.getElementById("netkoleksi-popup-style")) return;
 
@@ -94,6 +94,10 @@ let isPopupShowing = false;
     }
 
     .modal-ok-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
       background: #e50914;
       color: #ffffff;
       border: none;
@@ -102,15 +106,19 @@ let isPopupShowing = false;
       font-size: 0.95rem;
       font-weight: 600;
       cursor: pointer;
-      transition: transform 0.15s ease, background 0.2s ease;
+      transition: transform 0.15s ease, background 0.2s ease, opacity 0.2s ease;
     }
 
-    .modal-ok-btn:hover {
+    .modal-ok-btn:hover:not(:disabled) {
       background: #f40612;
       transform: translateY(-1px);
     }
 
     .modal-cancel-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
       background: #2f2f2f;
       color: #ffffff;
       border: 1px solid #454545;
@@ -119,17 +127,39 @@ let isPopupShowing = false;
       font-size: 0.95rem;
       font-weight: 600;
       cursor: pointer;
-      transition: transform 0.15s ease, background 0.2s ease;
+      transition: transform 0.15s ease, background 0.2s ease, opacity 0.2s ease;
     }
 
-    .modal-cancel-btn:hover {
+    .modal-cancel-btn:hover:not(:disabled) {
       background: #3b3b3b;
       transform: translateY(-1px);
     }
 
-    .modal-ok-btn:active,
-    .modal-cancel-btn:active {
+    .modal-ok-btn:active:not(:disabled),
+    .modal-cancel-btn:active:not(:disabled) {
       transform: scale(0.97);
+    }
+
+    button:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    .btn-spinner {
+      width: 15px;
+      height: 15px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-top-color: #ffffff;
+      border-radius: 50%;
+      display: inline-block;
+      animation: spinLoader 0.65s linear infinite;
+      vertical-align: middle;
+    }
+
+    @keyframes spinLoader {
+      to {
+        transform: rotate(360deg);
+      }
     }
 
     .card {
@@ -157,6 +187,22 @@ let isPopupShowing = false;
   document.head.appendChild(style);
 })();
 
+function setButtonLoading(btn, isLoading, loadingText) {
+  if (!btn) return;
+  if (isLoading) {
+    if (!btn.dataset.originalHtml) {
+      btn.dataset.originalHtml = btn.innerHTML;
+    }
+    btn.disabled = true;
+    btn.innerHTML = `<span class="btn-spinner"></span><span>${loadingText}</span>`;
+  } else {
+    btn.disabled = false;
+    if (btn.dataset.originalHtml) {
+      btn.innerHTML = btn.dataset.originalHtml;
+    }
+  }
+}
+
 function showPopup(message, label = "Informasi", subtitle = "") {
   popupQueue.push({ message, label, subtitle });
   if (!isPopupShowing) {
@@ -178,8 +224,7 @@ function processNextPopup() {
   backdrop.innerHTML = `
     <div class="modal-box" role="dialog" aria-modal="true">
       <div class="modal-badge">${label}</div>
-      <div class="modal-title">${message}</div>
-      ${subtitle ? `<div class="modal-subtitle">${subtitle}</div>` : ""}
+      <div class="modal-title">${message}</div>${subtitle ? `<div class="modal-subtitle">${subtitle}</div>` : ""}
       <div class="modal-actions">
         <button type="button" class="modal-ok-btn">Oke</button>
       </div>
@@ -237,19 +282,31 @@ function askDeleteConfirmation(filmTitle) {
     const confirmBtn = backdrop.querySelector(".modal-ok-btn");
     confirmBtn.focus();
 
-    function finish(confirmed) {
+    let isProcessing = false;
+
+    function closeModal(result) {
       backdrop.classList.remove("show");
       setTimeout(() => {
         backdrop.remove();
-        resolve(confirmed);
+        resolve(result);
       }, 220);
     }
 
-    cancelBtn.addEventListener("click", () => finish(false));
-    confirmBtn.addEventListener("click", () => finish(true));
+    cancelBtn.addEventListener("click", () => {
+      if (!isProcessing) closeModal(false);
+    });
+
+    confirmBtn.addEventListener("click", () => {
+      if (isProcessing) return;
+      isProcessing = true;
+      cancelBtn.disabled = true;
+      setButtonLoading(confirmBtn, true, "Menghapus...");
+      closeModal(true);
+    });
+
     backdrop.addEventListener("click", (e) => {
-      if (e.target === backdrop) {
-        finish(false);
+      if (!isProcessing && e.target === backdrop) {
+        closeModal(false);
       }
     });
   });
@@ -314,7 +371,7 @@ function renderCards() {
         <div class="card-actions">
           ${moveButtonHtml}
           <button class="edit-btn" onclick="editNote(${item.id})">Edit Catatan</button>
-          <button class="delete-btn" onclick="deleteItem(${item.id})">Hapus</button>
+          <button class="delete-btn" onclick="deleteItem(${item.id}, this)">Hapus</button>
         </div>
       </div>
     `;
@@ -327,28 +384,35 @@ function renderCards() {
 itemForm.addEventListener("submit", async function (event) {
   event.preventDefault();
 
-  const defaultImage =
-    categoryInput.value === "Tonton Nanti"
-      ? "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=600&q=80"
-      : "https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?auto=format&fit=crop&w=600&q=80";
+  const submitBtn = itemForm.querySelector('button[type="submit"]');
+  setButtonLoading(submitBtn, true, "Menyimpan...");
 
-  const newItem = {
-    title: titleInput.value.trim(),
-    category: categoryInput.value,
-    image: imageInput.value.trim() || defaultImage,
-    note: noteInput.value.trim()
-  };
+  try {
+    const defaultImage =
+      categoryInput.value === "Tonton Nanti"
+        ? "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=600&q=80"
+        : "https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?auto=format&fit=crop&w=600&q=80";
 
-  const response = await fetch(API_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(newItem)
-  });
+    const newItem = {
+      title: titleInput.value.trim(),
+      category: categoryInput.value,
+      image: imageInput.value.trim() || defaultImage,
+      note: noteInput.value.trim()
+    };
 
-  if (response.ok) {
-    itemForm.reset();
-    await fetchFilms();
-    showPopup("Film telah ditambahkan", "Berhasil");
+    const response = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(newItem)
+    });
+
+    if (response.ok) {
+      itemForm.reset();
+      await fetchFilms();
+      showPopup("Film telah ditambahkan", "Berhasil");
+    }
+  } finally {
+    setButtonLoading(submitBtn, false, "Simpan Film");
   }
 });
 
@@ -366,57 +430,18 @@ async function moveToLiked(id) {
   }
 }
 
-// Hapus film lewat API (DELETE) dengan konfirmasi
-async function deleteItem(id) {
+// Hapus film lewat API (DELETE) dengan konfirmasi & loading
+async function deleteItem(id, btnEl) {
   const targetFilm = collections.find((item) => item.id === id);
   const confirmed = await askDeleteConfirmation(targetFilm?.title);
   if (!confirmed) return;
 
-  const response = await fetch(`${API_URL}/${id}`, {
-    method: "DELETE"
-  });
+  setButtonLoading(btnEl, true, "Menghapus...");
 
-  if (response.ok) {
-    const cardEl = cardGrid.querySelector(`.card[data-id="${id}"]`);
-    if (cardEl) {
-      cardEl.classList.add("card-removing");
-      await new Promise((resolve) => setTimeout(resolve, 240));
-    }
-    await fetchFilms();
-    showPopup("Film telah dihapus", "Dihapus");
-  }
-}
+  try {
+    const response = await fetch(`${API_URL}/${id}`, {
+      method: "DELETE"
+    });
 
-searchInput.addEventListener("input", renderCards);
-
-filterButtons.forEach((btn) => {
-  btn.addEventListener("click", function () {
-    filterButtons.forEach((b) => b.classList.remove("active"));
-    btn.classList.add("active");
-    activeFilter = btn.dataset.filter;
-    renderCards();
-  });
-});
-
-// Ubah catatan film lewat API (PATCH)
-async function editNote(id) {
-  const targetFilm = collections.find((item) => item.id === id);
-  if (!targetFilm) return;
-
-  const updatedNote = prompt("Tulis catatan baru untuk film ini:", targetFilm.note || "");
-  if (updatedNote === null) return;
-
-  const response = await fetch(`${API_URL}/${id}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ note: updatedNote.trim() })
-  });
-
-  if (response.ok) {
-    await fetchFilms();
-    showPopup("Catatan film diperbarui", "Diperbarui");
-  }
-}
-
-// Muat data dari API saat halaman dibuka
-fetchFilms();
+    if (response.ok) {
+      const cardEl = cardGrid.querySelector(`.card
