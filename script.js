@@ -1,4 +1,6 @@
 const API_URL = "/api/films";
+const COLLECTION_TYPE = document.body.dataset.collection === "anime" ? "anime" : "film";
+const ANIME_TAG = " [ANIME]";
 
 const itemForm = document.getElementById("itemForm");
 const titleInput = document.getElementById("titleInput");
@@ -8,7 +10,7 @@ const imageFileInput = document.getElementById("imageFileInput");
 const noteInput = document.getElementById("noteInput");
 const cardGrid = document.getElementById("cardGrid");
 const searchInput = document.getElementById("searchInput");
-const filterButtons = document.querySelectorAll(".filter-btn");
+const filterButtons = document.querySelectorAll(".filter-btn[data-filter]");
 
 let activeFilter = "Semua";
 let collections = [];
@@ -645,15 +647,16 @@ function processNextPopup() {
   });
 }
 
-function askDeleteConfirmation(filmTitle) {
+function askDeleteConfirmation(itemTitle) {
+  const itemWord = COLLECTION_TYPE === "anime" ? "anime" : "film";
   return new Promise((resolve) => {
     const backdrop = document.createElement("div");
     backdrop.className = "modal-backdrop";
     backdrop.innerHTML = `
       <div class="modal-box" role="dialog" aria-modal="true">
         <div class="modal-badge">Konfirmasi Hapus</div>
-        <div class="modal-title">Apakah Anda yakin ingin menghapus film ini?</div>
-        <div class="modal-subtitle">"${filmTitle || "Film terpilih"}" akan dihapus dari daftar.</div>
+        <div class="modal-title">Apakah Anda yakin ingin menghapus ${itemWord} ini?</div>
+        <div class="modal-subtitle">"${itemTitle || "Item terpilih"}" akan dihapus dari daftar.</div>
         <div class="modal-actions">
           <button type="button" class="modal-cancel-btn">Batal</button>
           <button type="button" class="modal-ok-btn">Ya, Hapus</button>
@@ -710,7 +713,17 @@ async function fetchFilms() {
       throw new Error(result?.error || "Respon API tidak valid");
     }
 
-    collections = result;
+    collections = result
+      .filter((item) => {
+        const rawTitle = item.title || "";
+        const isAnime = rawTitle.endsWith(ANIME_TAG);
+        return COLLECTION_TYPE === "anime" ? isAnime : !isAnime;
+      })
+      .map((item) => ({
+        ...item,
+        title: (item.title || "").replace(ANIME_TAG, "")
+      }));
+
     renderCards();
   } catch (error) {
     cardGrid.innerHTML = `<p class="empty-text">Gagal terhubung ke API. Pastikan API sudah aktif dan environment variable terisi ya!</p>`;
@@ -765,7 +778,7 @@ hiddenPhotoPicker.addEventListener("change", async function () {
     );
     renderCards();
     await fetchFilms();
-    showPopup("Foto film berhasil disimpan", "Berhasil");
+    showPopup("Foto berhasil disimpan", "Berhasil");
   } catch (err) {
     showPopup("Terjadi kesalahan saat menyimpan foto", "Error");
   } finally {
@@ -783,7 +796,8 @@ function renderCards() {
   cardGrid.innerHTML = "";
 
   if (filteredList.length === 0) {
-    cardGrid.innerHTML = `<p class="empty-text">Belum ada film di daftar ini.</p>`;
+    const emptyLabel = COLLECTION_TYPE === "anime" ? "anime" : "film";
+    cardGrid.innerHTML = `<p class="empty-text">Belum ada ${emptyLabel} di daftar ini.</p>`;
     return;
   }
 
@@ -830,13 +844,16 @@ itemForm.addEventListener("submit", async function (event) {
   event.preventDefault();
 
   const submitBtn = itemForm.querySelector('button[type="submit"]');
+  const defaultBtnText = COLLECTION_TYPE === "anime" ? "Simpan Anime" : "Simpan Film";
   setButtonLoading(submitBtn, true, "Menyimpan...");
 
   try {
     const finalImage = uploadedFormImage || imageInput.value.trim();
+    const rawTitle = titleInput.value.trim();
+    const storedTitle = COLLECTION_TYPE === "anime" ? `${rawTitle}${ANIME_TAG}` : rawTitle;
 
     const newItem = {
-      title: titleInput.value.trim(),
+      title: storedTitle,
       category: categoryInput.value,
       image: finalImage,
       note: noteInput.value.trim()
@@ -852,29 +869,33 @@ itemForm.addEventListener("submit", async function (event) {
       itemForm.reset();
       uploadedFormImage = "";
       await fetchFilms();
-      showPopup("Film telah ditambahkan", "Berhasil");
+      showPopup(
+        COLLECTION_TYPE === "anime" ? "Anime telah ditambahkan" : "Film telah ditambahkan",
+        "Berhasil"
+      );
     }
   } finally {
-    setButtonLoading(submitBtn, false, "Simpan Film");
+    setButtonLoading(submitBtn, false, defaultBtnText);
   }
 });
 
 async function moveToLiked(id) {
+  const targetCategory = COLLECTION_TYPE === "anime" ? "Anime Suka" : "Film Suka";
   const response = await fetch(`${API_URL}/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ category: "Film Suka" })
+    body: JSON.stringify({ category: targetCategory })
   });
 
   if (response.ok) {
     await fetchFilms();
-    showPopup("Film dipindahkan ke Film Suka", "Diperbarui");
+    showPopup(`Dipindahkan ke ${targetCategory}`, "Diperbarui");
   }
 }
 
 async function deleteItem(id, btnEl) {
-  const targetFilm = collections.find((item) => item.id === id);
-  const confirmed = await askDeleteConfirmation(targetFilm?.title);
+  const targetItem = collections.find((item) => item.id === id);
+  const confirmed = await askDeleteConfirmation(targetItem?.title);
   if (!confirmed) return;
 
   setButtonLoading(btnEl, true, "Menghapus...");
@@ -891,7 +912,10 @@ async function deleteItem(id, btnEl) {
         await new Promise((resolve) => setTimeout(resolve, 240));
       }
       await fetchFilms();
-      showPopup("Film telah dihapus", "Dihapus");
+      showPopup(
+        COLLECTION_TYPE === "anime" ? "Anime telah dihapus" : "Film telah dihapus",
+        "Dihapus"
+      );
     }
   } finally {
     setButtonLoading(btnEl, false, "Hapus");
@@ -912,10 +936,10 @@ filterButtons.forEach((btn) => {
 });
 
 async function editNote(id) {
-  const targetFilm = collections.find((item) => item.id === id);
-  if (!targetFilm) return;
+  const targetItem = collections.find((item) => item.id === id);
+  if (!targetItem) return;
 
-  const updatedNote = prompt("Tulis catatan baru untuk film ini:", targetFilm.note || "");
+  const updatedNote = prompt("Tulis catatan baru:", targetItem.note || "");
   if (updatedNote === null) return;
 
   const response = await fetch(`${API_URL}/${id}`, {
@@ -926,7 +950,7 @@ async function editNote(id) {
 
   if (response.ok) {
     await fetchFilms();
-    showPopup("Catatan film diperbarui", "Diperbarui");
+    showPopup("Catatan berhasil diperbarui", "Diperbarui");
   }
 }
 
