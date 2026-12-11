@@ -161,6 +161,32 @@ let isPopupShowing = false;
       }
     }
 
+    .card-no-image {
+      background: linear-gradient(145deg, #222222 0%, #141414 100%);
+      border-top: 3px solid #e50914;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .no-poster-banner {
+      padding: 18px 18px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #a3a3a3;
+      font-size: 0.75rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .no-poster-tag {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+
     .card {
       animation: cardAppear 0.28s ease;
     }
@@ -358,11 +384,18 @@ function renderCards() {
         ? `<button class="move-btn" onclick="moveToLiked(${item.id})">Pindah ke Suka</button>`
         : "";
 
+    const hasImage = Boolean(item.image && item.image.trim() !== "");
+
     const card = document.createElement("article");
-    card.className = "card";
+    card.className = hasImage ? "card" : "card card-no-image";
     card.dataset.id = item.id;
+
+    const topMediaHtml = hasImage
+      ? `<img src="${item.image}" alt="${item.title}" />`
+      : `<div class="no-poster-banner"><span>Tanpa Poster</span><span class="no-poster-tag">Mode Teks</span></div>`;
+
     card.innerHTML = `
-      <img src="${item.image}" alt="${item.title}" />
+      ${topMediaHtml}
       <div class="card-body">
         <span class="${badgeClass}">${item.category.toUpperCase()}</span>
         <h3>${item.title}</h3>
@@ -386,15 +419,10 @@ itemForm.addEventListener("submit", async function (event) {
   setButtonLoading(submitBtn, true, "Menyimpan...");
 
   try {
-    const defaultImage =
-      categoryInput.value === "Tonton Nanti"
-        ? "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=600&q=80"
-        : "https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?auto=format&fit=crop&w=600&q=80";
-
     const newItem = {
       title: titleInput.value.trim(),
       category: categoryInput.value,
-      image: imageInput.value.trim() || defaultImage,
+      image: imageInput.value.trim(),
       note: noteInput.value.trim()
     };
 
