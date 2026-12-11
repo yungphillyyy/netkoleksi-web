@@ -152,13 +152,6 @@ document.body.appendChild(hiddenPhotoPicker);
       pointer-events: none;
     }
 
-    .crop-dim-overlay {
-      position: absolute;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.58);
-      pointer-events: none;
-    }
-
     .crop-box {
       position: absolute;
       border: 2px solid #ffffff;
@@ -362,7 +355,6 @@ document.body.appendChild(hiddenPhotoPicker);
   document.head.appendChild(style);
 })();
 
-// Membuka modal crop interaktif agar pengguna bisa memilih bagian gambar
 function openCropModalForFile(file, maxOutputWidth = 420, quality = 0.65) {
   return new Promise((resolve) => {
     const reader = new FileReader();
@@ -726,7 +718,7 @@ async function fetchFilms() {
 }
 
 function getFilteredCollections() {
-  const keyword = searchInput.value.toLowerCase().trim();
+  const keyword = searchInput ? searchInput.value.toLowerCase().trim() : "";
 
   return collections.filter((item) => {
     const matchCategory = activeFilter === "Semua" || item.category === activeFilter;
@@ -800,3 +792,142 @@ function renderCards() {
       item.category === "Tonton Nanti" ? "badge badge-watch-later" : "badge";
 
     const moveButtonHtml =
+      item.category === "Tonton Nanti"
+        ? `<button class="move-btn" onclick="moveToLiked(${item.id})">Pindah ke Suka</button>`
+        : "";
+
+    const hasImage = Boolean(item.image && item.image.trim() !== "");
+    const photoBtnLabel = hasImage ? "Ganti Foto" : "Tambah Foto";
+
+    const card = document.createElement("article");
+    card.className = hasImage ? "card" : "card card-no-image";
+    card.dataset.id = item.id;
+
+    const topMediaHtml = hasImage
+      ? `<img src="${item.image}" alt="${item.title}" />`
+      : `<div class="no-poster-banner"><span>Tanpa Poster</span><span class="no-poster-tag">Mode Teks</span></div>`;
+
+    card.innerHTML = `
+      ${topMediaHtml}
+      <div class="card-body">
+        <span class="${badgeClass}">${item.category.toUpperCase()}</span>
+        <h3>${item.title}</h3>
+        <p>${item.note || "Belum ada catatan."}</p>
+        <div class="card-actions">
+          ${moveButtonHtml}
+          <button class="photo-btn" onclick="updateFilmPhoto(${item.id}, this)">${photoBtnLabel}</button>
+          <button class="edit-btn" onclick="editNote(${item.id})">Edit Catatan</button>
+          <button class="delete-btn" onclick="deleteItem(${item.id}, this)">Hapus</button>
+        </div>
+      </div>
+    `;
+
+    cardGrid.appendChild(card);
+  });
+}
+
+itemForm.addEventListener("submit", async function (event) {
+  event.preventDefault();
+
+  const submitBtn = itemForm.querySelector('button[type="submit"]');
+  setButtonLoading(submitBtn, true, "Menyimpan...");
+
+  try {
+    const finalImage = uploadedFormImage || imageInput.value.trim();
+
+    const newItem = {
+      title: titleInput.value.trim(),
+      category: categoryInput.value,
+      image: finalImage,
+      note: noteInput.value.trim()
+    };
+
+    const response = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(newItem)
+    });
+
+    if (response.ok) {
+      itemForm.reset();
+      uploadedFormImage = "";
+      await fetchFilms();
+      showPopup("Film telah ditambahkan", "Berhasil");
+    }
+  } finally {
+    setButtonLoading(submitBtn, false, "Simpan Film");
+  }
+});
+
+async function moveToLiked(id) {
+  const response = await fetch(`${API_URL}/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ category: "Film Suka" })
+  });
+
+  if (response.ok) {
+    await fetchFilms();
+    showPopup("Film dipindahkan ke Film Suka", "Diperbarui");
+  }
+}
+
+async function deleteItem(id, btnEl) {
+  const targetFilm = collections.find((item) => item.id === id);
+  const confirmed = await askDeleteConfirmation(targetFilm?.title);
+  if (!confirmed) return;
+
+  setButtonLoading(btnEl, true, "Menghapus...");
+
+  try {
+    const response = await fetch(`${API_URL}/${id}`, {
+      method: "DELETE"
+    });
+
+    if (response.ok) {
+      const cardEl = cardGrid.querySelector(`.card[data-id="${id}"]`);
+      if (cardEl) {
+        cardEl.classList.add("card-removing");
+        await new Promise((resolve) => setTimeout(resolve, 240));
+      }
+      await fetchFilms();
+      showPopup("Film telah dihapus", "Dihapus");
+    }
+  } finally {
+    setButtonLoading(btnEl, false, "Hapus");
+  }
+}
+
+if (searchInput) {
+  searchInput.addEventListener("input", renderCards);
+}
+
+filterButtons.forEach((btn) => {
+  btn.addEventListener("click", function () {
+    filterButtons.forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    activeFilter = btn.dataset.filter;
+    renderCards();
+  });
+});
+
+async function editNote(id) {
+  const targetFilm = collections.find((item) => item.id === id);
+  if (!targetFilm) return;
+
+  const updatedNote = prompt("Tulis catatan baru untuk film ini:", targetFilm.note || "");
+  if (updatedNote === null) return;
+
+  const response = await fetch(`${API_URL}/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ note: updatedNote.trim() })
+  });
+
+  if (response.ok) {
+    await fetchFilms();
+    showPopup("Catatan film diperbarui", "Diperbarui");
+  }
+}
+
+fetchFilms();
