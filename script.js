@@ -11,46 +11,94 @@ const filterButtons = document.querySelectorAll(".filter-btn");
 
 let activeFilter = "Semua";
 let collections = [];
+let popupQueue = [];
+let isPopupShowing = false;
 
-// Pasang gaya animasi & notifikasi otomatis
-(function injectFeedbackStyles() {
-  if (document.getElementById("netkoleksi-feedback-style")) return;
+// Pasang gaya modal pop-up & animasi kartu otomatis
+(function injectPopupStyles() {
+  if (document.getElementById("netkoleksi-popup-style")) return;
 
   const style = document.createElement("style");
-  style.id = "netkoleksi-feedback-style";
+  style.id = "netkoleksi-popup-style";
   style.textContent = `
-    .toast-container {
+    .modal-backdrop {
       position: fixed;
-      right: 24px;
-      bottom: 24px;
-      z-index: 9999;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(3px);
       display: flex;
-      flex-direction: column;
-      gap: 10px;
-      pointer-events: none;
-    }
-
-    .toast-box {
-      background: #1c1c1c;
-      color: #ffffff;
-      border-left: 4px solid #e50914;
-      padding: 12px 16px;
-      border-radius: 8px;
-      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
-      font-size: 0.92rem;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 9999;
       opacity: 0;
-      transform: translateY(16px) scale(0.96);
-      transition: opacity 0.25s ease, transform 0.25s ease;
+      transition: opacity 0.22s ease;
     }
 
-    .toast-box.show {
+    .modal-backdrop.show {
       opacity: 1;
-      transform: translateY(0) scale(1);
     }
 
-    .toast-box.hide {
+    .modal-box {
+      width: 100%;
+      max-width: 380px;
+      background: #1b1b1b;
+      color: #ffffff;
+      border: 1px solid #333333;
+      border-radius: 12px;
+      padding: 24px;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
+      transform: scale(0.9) translateY(12px);
       opacity: 0;
-      transform: translateY(10px) scale(0.96);
+      transition: transform 0.24s ease, opacity 0.24s ease;
+    }
+
+    .modal-backdrop.show .modal-box {
+      transform: scale(1) translateY(0);
+      opacity: 1;
+    }
+
+    .modal-badge {
+      display: inline-block;
+      background: rgba(229, 9, 20, 0.16);
+      color: #ff4d57;
+      border: 1px solid rgba(229, 9, 20, 0.4);
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+      text-transform: uppercase;
+    }
+
+    .modal-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-bottom: 18px;
+      line-height: 1.4;
+    }
+
+    .modal-ok-btn {
+      background: #e50914;
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 28px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.2s ease;
+    }
+
+    .modal-ok-btn:hover {
+      background: #f40612;
+      transform: translateY(-1px);
+    }
+
+    .modal-ok-btn:active {
+      transform: scale(0.97);
     }
 
     .card {
@@ -78,31 +126,55 @@ let collections = [];
   document.head.appendChild(style);
 })();
 
-function showToast(message) {
-  let container = document.getElementById("toastContainer");
-  if (!container) {
-    container = document.createElement("div");
-    container.id = "toastContainer";
-    container.className = "toast-container";
-    document.body.appendChild(container);
+function showPopup(message, label = "Informasi") {
+  popupQueue.push({ message, label });
+  if (!isPopupShowing) {
+    processNextPopup();
+  }
+}
+
+function processNextPopup() {
+  if (popupQueue.length === 0) {
+    isPopupShowing = false;
+    return;
   }
 
-  const toast = document.createElement("div");
-  toast.className = "toast-box";
-  toast.textContent = message;
-  container.appendChild(toast);
+  isPopupShowing = true;
+  const { message, label } = popupQueue.shift();
+
+  const backdrop = document.createElement("div");
+  backdrop.className = "modal-backdrop";
+  backdrop.innerHTML = `
+    <div class="modal-box" role="dialog" aria-modal="true">
+      <div class="modal-badge">${label}</div>
+      <div class="modal-title">${message}</div>
+      <button type="button" class="modal-ok-btn">Oke</button>
+    </div>
+  `;
+
+  document.body.appendChild(backdrop);
 
   requestAnimationFrame(() => {
-    toast.classList.add("show");
+    backdrop.classList.add("show");
   });
 
-  setTimeout(() => {
-    toast.classList.remove("show");
-    toast.classList.add("hide");
+  const okBtn = backdrop.querySelector(".modal-ok-btn");
+  okBtn.focus();
+
+  function closePopup() {
+    backdrop.classList.remove("show");
     setTimeout(() => {
-      toast.remove();
-    }, 260);
-  }, 2400);
+      backdrop.remove();
+      processNextPopup();
+    }, 220);
+  }
+
+  okBtn.addEventListener("click", closePopup);
+  backdrop.addEventListener("click", (e) => {
+    if (e.target === backdrop) {
+      closePopup();
+    }
+  });
 }
 
 // Ambil data terbaru dari API
@@ -198,7 +270,7 @@ itemForm.addEventListener("submit", async function (event) {
   if (response.ok) {
     itemForm.reset();
     await fetchFilms();
-    showToast("Film telah ditambahkan");
+    showPopup("Film telah ditambahkan", "Berhasil");
   }
 });
 
@@ -212,7 +284,7 @@ async function moveToLiked(id) {
 
   if (response.ok) {
     await fetchFilms();
-    showToast("Film dipindahkan ke Film Suka");
+    showPopup("Film dipindahkan ke Film Suka", "Diperbarui");
   }
 }
 
@@ -229,7 +301,7 @@ async function deleteItem(id) {
       await new Promise((resolve) => setTimeout(resolve, 240));
     }
     await fetchFilms();
-    showToast("Film telah dihapus");
+    showPopup("Film telah dihapus", "Dihapus");
   }
 }
 
@@ -260,7 +332,7 @@ async function editNote(id) {
 
   if (response.ok) {
     await fetchFilms();
-    showToast("Catatan film diperbarui");
+    showPopup("Catatan film diperbarui", "Diperbarui");
   }
 }
 
