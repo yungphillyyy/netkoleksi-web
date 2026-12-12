@@ -760,10 +760,12 @@ function detectCollectionFromTitle(rawTitle = "") {
   return { type: "film", cleanTitle: rawTitle };
 }
 
-async function fetchFilms() {
+async function fetchFilms(showLoading = false) {
   if (!cardGrid) return;
 
-  renderLoadingState();
+  if (showLoading || collections.length === 0) {
+    renderLoadingState();
+  }
 
   try {
     const response = await fetch(API_URL);
@@ -1016,4 +1018,4 @@ async function editNote(id) {
   }
 }
 
-fetchFilms();
+fetchFilms(true);
