@@ -63,6 +63,30 @@ document.body.appendChild(hiddenPhotoPicker);
       cursor: pointer;
     }
 
+    .loading-state {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 44px 20px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px dashed #383838;
+      border-radius: 12px;
+      color: #d4d4d4;
+      font-size: 0.95rem;
+    }
+
+    .loading-spinner {
+      width: 34px;
+      height: 34px;
+      border: 3px solid rgba(255, 255, 255, 0.16);
+      border-top-color: #e50914;
+      border-radius: 50%;
+      animation: spinLoader 0.7s linear infinite;
+    }
+
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -368,6 +392,17 @@ document.body.appendChild(hiddenPhotoPicker);
   `;
   document.head.appendChild(style);
 })();
+
+function renderLoadingState() {
+  if (!cardGrid) return;
+  const label = COLLECTION_LABELS[COLLECTION_TYPE].singular;
+  cardGrid.innerHTML = `
+    <div class="loading-state" role="status" aria-live="polite">
+      <div class="loading-spinner"></div>
+      <span>Memuat daftar ${label}...</span>
+    </div>
+  `;
+}
 
 function openCropModalForFile(file, maxOutputWidth = 420, quality = 0.65) {
   return new Promise((resolve) => {
@@ -727,6 +762,8 @@ function detectCollectionFromTitle(rawTitle = "") {
 
 async function fetchFilms() {
   if (!cardGrid) return;
+
+  renderLoadingState();
 
   try {
     const response = await fetch(API_URL);
