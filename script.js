@@ -1,4 +1,5 @@
 const API_URL = "/api/films";
+const THEME_STORAGE_KEY = "netkoleksi_theme";
 const COLLECTION_TYPE = ["anime", "series"].includes(document.body.dataset.collection)
   ? document.body.dataset.collection
   : "film";
@@ -36,6 +37,30 @@ hiddenPhotoPicker.type = "file";
 hiddenPhotoPicker.accept = "image/*";
 hiddenPhotoPicker.style.display = "none";
 document.body.appendChild(hiddenPhotoPicker);
+
+function getSavedTheme() {
+  try {
+    return localStorage.getItem(THEME_STORAGE_KEY) === "light" ? "light" : "dark";
+  } catch (e) {
+    return "dark";
+  }
+}
+
+function saveTheme(theme) {
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch (e) {}
+}
+
+function applyTheme(theme) {
+  const isLight = theme === "light";
+  document.documentElement.dataset.theme = isLight ? "light" : "dark";
+
+  const toggleBtn = document.getElementById("themeToggleBtn");
+  if (toggleBtn) {
+    toggleBtn.textContent = isLight ? "🌙 Dark Mode" : "☀️ Light Mode";
+  }
+}
 
 (function injectPopupStyles() {
   if (document.getElementById("netkoleksi-popup-style")) return;
@@ -389,9 +414,244 @@ document.body.appendChild(hiddenPhotoPicker);
         transform: translateY(0) scale(1);
       }
     }
+
+    /* =====================================================
+       LIGHT MODE - APPLE APP STORE INSPIRED THEME
+    ===================================================== */
+    :root[data-theme="light"] body {
+      background: #f5f5f7;
+      color: #1d1d1f;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+    }
+
+    :root[data-theme="light"] .navbar {
+      background: rgba(255, 255, 255, 0.82);
+      backdrop-filter: saturate(180%) blur(18px);
+      -webkit-backdrop-filter: saturate(180%) blur(18px);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+    }
+
+    :root[data-theme="light"] .logo {
+      color: #1d1d1f;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    :root[data-theme="light"] .logo span {
+      color: #007aff;
+    }
+
+    :root[data-theme="light"] .hero {
+      background: linear-gradient(180deg, #ffffff 0%, #f5f5f7 100%);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+    }
+
+    :root[data-theme="light"] .hero h1,
+    :root[data-theme="light"] .hub-title,
+    :root[data-theme="light"] h2,
+    :root[data-theme="light"] h3 {
+      color: #1d1d1f;
+      letter-spacing: -0.02em;
+    }
+
+    :root[data-theme="light"] .hero p,
+    :root[data-theme="light"] .hub-subtitle,
+    :root[data-theme="light"] .hub-card p,
+    :root[data-theme="light"] .card-body p,
+    :root[data-theme="light"] .empty-text,
+    :root[data-theme="light"] .crop-hint,
+    :root[data-theme="light"] .modal-subtitle,
+    :root[data-theme="light"] .file-upload-label,
+    :root[data-theme="light"] .loading-state {
+      color: #6e6e73;
+    }
+
+    :root[data-theme="light"] .hero-tag,
+    :root[data-theme="light"] .hub-tag,
+    :root[data-theme="light"] .modal-badge {
+      background: rgba(0, 122, 255, 0.12);
+      color: #007aff;
+      border-color: rgba(0, 122, 255, 0.25);
+    }
+
+    :root[data-theme="light"] .hub-card,
+    :root[data-theme="light"] .form-box,
+    :root[data-theme="light"] .grid-box,
+    :root[data-theme="light"] .card {
+      background: #ffffff;
+      color: #1d1d1f;
+      border: 1px solid rgba(0, 0, 0, 0.06);
+      border-radius: 18px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+    }
+
+    :root[data-theme="light"] .hub-card {
+      border-top: 1px solid rgba(0, 0, 0, 0.06);
+    }
+
+    :root[data-theme="light"] .hub-card:hover {
+      border-color: rgba(0, 122, 255, 0.35);
+      box-shadow: 0 14px 32px rgba(0, 122, 255, 0.12);
+    }
+
+    :root[data-theme="light"] .hub-card.coming-soon {
+      background: #ededf0;
+      box-shadow: none;
+    }
+
+    :root[data-theme="light"] .hub-card.coming-soon .hub-tag {
+      background: rgba(0, 0, 0, 0.06);
+      color: #6e6e73;
+    }
+
+    :root[data-theme="light"] .hub-cta {
+      color: #007aff;
+    }
+
+    :root[data-theme="light"] .card-no-image {
+      background: linear-gradient(155deg, #ffffff 0%, #f2f2f7 100%);
+      border-top: 1px solid rgba(0, 0, 0, 0.06);
+    }
+
+    :root[data-theme="light"] .no-poster-banner {
+      color: #8e8e93;
+    }
+
+    :root[data-theme="light"] .no-poster-tag {
+      background: #f2f2f7;
+      border-color: rgba(0, 0, 0, 0.08);
+      color: #6e6e73;
+    }
+
+    :root[data-theme="light"] input,
+    :root[data-theme="light"] select,
+    :root[data-theme="light"] textarea,
+    :root[data-theme="light"] #imageFileInput {
+      background: #f2f2f7;
+      color: #1d1d1f;
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      border-radius: 12px;
+    }
+
+    :root[data-theme="light"] input:focus,
+    :root[data-theme="light"] select:focus,
+    :root[data-theme="light"] textarea:focus {
+      outline: none;
+      background: #ffffff;
+      border-color: #007aff;
+      box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.16);
+    }
+
+    :root[data-theme="light"] .form-box button[type="submit"],
+    :root[data-theme="light"] .modal-ok-btn,
+    :root[data-theme="light"] .crop-ratio-btn.active {
+      background: #007aff;
+      color: #ffffff;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    :root[data-theme="light"] .form-box button[type="submit"]:hover:not(:disabled),
+    :root[data-theme="light"] .modal-ok-btn:hover:not(:disabled) {
+      background: #0066d6;
+    }
+
+    :root[data-theme="light"] .filter-btn {
+      background: #e9e9ee;
+      color: #1d1d1f;
+      border: none;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    :root[data-theme="light"] .filter-btn.active {
+      background: #007aff;
+      color: #ffffff;
+    }
+
+    :root[data-theme="light"] .badge {
+      background: rgba(0, 122, 255, 0.12);
+      color: #007aff;
+      border-radius: 999px;
+    }
+
+    :root[data-theme="light"] .badge.badge-watch-later {
+      background: rgba(255, 149, 0, 0.15);
+      color: #c96a00;
+    }
+
+    :root[data-theme="light"] .photo-btn,
+    :root[data-theme="light"] .edit-btn,
+    :root[data-theme="light"] .move-btn,
+    :root[data-theme="light"] .modal-cancel-btn,
+    :root[data-theme="light"] .crop-ratio-btn {
+      background: #f2f2f7;
+      color: #007aff;
+      border: 1px solid rgba(0, 122, 255, 0.16);
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    :root[data-theme="light"] .photo-btn:hover:not(:disabled),
+    :root[data-theme="light"] .edit-btn:hover:not(:disabled),
+    :root[data-theme="light"] .move-btn:hover:not(:disabled),
+    :root[data-theme="light"] .modal-cancel-btn:hover:not(:disabled) {
+      background: #e5e5ea;
+    }
+
+    :root[data-theme="light"] .delete-btn {
+      background: rgba(255, 59, 48, 0.12);
+      color: #ff3b30;
+      border: none;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    :root[data-theme="light"] .delete-btn:hover:not(:disabled) {
+      background: rgba(255, 59, 48, 0.2);
+    }
+
+    :root[data-theme="light"] .modal-backdrop {
+      background: rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(8px);
+    }
+
+    :root[data-theme="light"] .modal-box,
+    :root[data-theme="light"] .crop-modal-box {
+      background: #ffffff;
+      color: #1d1d1f;
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      border-radius: 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.18);
+    }
+
+    :root[data-theme="light"] .loading-state {
+      background: #ffffff;
+      border: 1px solid rgba(0, 0, 0, 0.06);
+      border-radius: 18px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.04);
+    }
+
+    :root[data-theme="light"] .loading-spinner {
+      border-color: rgba(0, 122, 255, 0.18);
+      border-top-color: #007aff;
+    }
   `;
   document.head.appendChild(style);
 })();
+
+const initialTheme = getSavedTheme();
+applyTheme(initialTheme);
+
+const themeToggleBtn = document.getElementById("themeToggleBtn");
+if (themeToggleBtn) {
+  themeToggleBtn.addEventListener("click", () => {
+    const nextTheme =
+      document.documentElement.dataset.theme === "light" ? "dark" : "light";
+    saveTheme(nextTheme);
+    applyTheme(nextTheme);
+  });
+}
 
 function renderLoadingState() {
   if (!cardGrid) return;

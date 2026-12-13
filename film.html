@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NETKOLEKSI - Film Suka & Tonton Nanti</title>
+  <title>NETKOLEKSI - Koleksi Film</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body data-collection="film">
@@ -12,14 +12,17 @@
       <a href="index.html" class="filter-btn" style="text-decoration: none;">← Homepage</a>
       <div class="logo">NET<span>KOLEKSI</span></div>
     </div>
-    <input type="text" id="searchInput" placeholder="Cari judul film..." />
+    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+      <input type="text" id="searchInput" placeholder="Cari judul film..." />
+      <button type="button" id="themeToggleBtn" class="filter-btn" style="cursor: pointer;">☀️ Light Mode</button>
+    </div>
   </nav>
 
   <header class="hero">
     <div class="hero-content">
-      <span class="hero-tag">BIOSKOP PRIBADI</span>
-      <h1>Film Suka & Daftar Tonton Nanti</h1>
-      <p>Simpan film favoritmu dan susun daftar tontonan seru untuk waktu senggang.</p>
+      <span class="hero-tag">KOLEKSI FILM</span>
+      <h1>Film Favorit & Daftar Tonton Nanti</h1>
+      <p>Simpan film favorit, daftar tonton nanti, poster pilihan, dan catatan singkat.</p>
     </div>
   </header>
 
@@ -35,7 +38,7 @@
         <input type="url" id="imageInput" placeholder="Link poster / foto (opsional)" />
         <label for="imageFileInput" class="file-upload-label">Atau upload foto dari perangkat</label>
         <input type="file" id="imageFileInput" accept="image/*" />
-        <textarea id="noteInput" rows="2" placeholder="Sinopsis singkat atau catatan..."></textarea>
+        <textarea id="noteInput" rows="2" placeholder="Catatan singkat atau review..."></textarea>
         <button type="submit">Simpan Film</button>
       </form>
     </section>
