@@ -1,5 +1,6 @@
 const API_URL = "/api/films";
 const THEME_STORAGE_KEY = "netkoleksi_theme";
+const FAVORITE_STORAGE_PREFIX = "netkoleksi_favorite_";
 const COLLECTION_TYPE = ["anime", "series", "game"].includes(document.body.dataset.collection)
   ? document.body.dataset.collection
   : "film";
@@ -39,6 +40,29 @@ hiddenPhotoPicker.type = "file";
 hiddenPhotoPicker.accept = "image/*";
 hiddenPhotoPicker.style.display = "none";
 document.body.appendChild(hiddenPhotoPicker);
+
+function getFavoriteStorageKey() {
+  return `${FAVORITE_STORAGE_PREFIX}${COLLECTION_TYPE}`;
+}
+
+function getFavoriteId() {
+  try {
+    const val = localStorage.getItem(getFavoriteStorageKey());
+    return val ? String(val) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function setFavoriteId(id) {
+  try {
+    if (id === null || id === undefined || id === "") {
+      localStorage.removeItem(getFavoriteStorageKey());
+    } else {
+      localStorage.setItem(getFavoriteStorageKey(), String(id));
+    }
+  } catch (e) {}
+}
 
 function getSavedTheme() {
   try {
@@ -112,6 +136,44 @@ function applyTheme(theme) {
       border-top-color: #e50914;
       border-radius: 50%;
       animation: spinLoader 0.7s linear infinite;
+    }
+
+    .fav-btn {
+      background: #262626;
+      color: #ffd166;
+      border: 1px solid rgba(255, 209, 102, 0.35);
+    }
+
+    .fav-btn:hover:not(:disabled) {
+      background: rgba(255, 209, 102, 0.16);
+    }
+
+    .fav-btn.is-favorite {
+      background: rgba(255, 209, 102, 0.22);
+      color: #ffe082;
+      border-color: #ffd166;
+      font-weight: 700;
+    }
+
+    .fav-ribbon {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(255, 209, 102, 0.16);
+      color: #ffd166;
+      border: 1px solid rgba(255, 209, 102, 0.4);
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 3px 8px;
+      border-radius: 999px;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+
+    .card.card-favorite {
+      border: 1.5px solid rgba(255, 209, 102, 0.7);
+      box-shadow: 0 10px 28px rgba(255, 209, 102, 0.12);
     }
 
     .modal-backdrop {
@@ -429,6 +491,29 @@ function applyTheme(theme) {
       color: #1d1d1f;
       border-color: rgba(0, 0, 0, 0.12);
       border-radius: 12px;
+    }
+
+    :root[data-theme="light"] .fav-btn {
+      background: rgba(0, 122, 255, 0.08);
+      color: #007aff;
+      border: 1px solid rgba(0, 122, 255, 0.22);
+    }
+
+    :root[data-theme="light"] .fav-btn.is-favorite {
+      background: #007aff;
+      color: #ffffff;
+      border-color: #007aff;
+    }
+
+    :root[data-theme="light"] .fav-ribbon {
+      background: rgba(0, 122, 255, 0.12);
+      color: #007aff;
+      border-color: rgba(0, 122, 255, 0.28);
+    }
+
+    :root[data-theme="light"] .card.card-favorite {
+      border: 1.5px solid #007aff;
+      box-shadow: 0 10px 26px rgba(0, 122, 255, 0.14);
     }
 
     :root[data-theme="light"] .modal-badge {
@@ -901,6 +986,11 @@ async function fetchFilms(showLoading = false) {
       })
       .filter((item) => item._collectionType === COLLECTION_TYPE);
 
+    const currentFavId = getFavoriteId();
+    if (currentFavId && !collections.some((item) => String(item.id) === String(currentFavId))) {
+      setFavoriteId(null);
+    }
+
     renderCards();
   } catch (error) {
     cardGrid.innerHTML = `<p class="empty-text">Gagal terhubung ke API. Pastikan API sudah aktif dan environment variable terisi ya!</p>`;
@@ -909,14 +999,44 @@ async function fetchFilms(showLoading = false) {
 
 function getFilteredCollections() {
   const keyword = searchInput ? searchInput.value.toLowerCase().trim() : "";
+  const favoriteId = getFavoriteId();
 
-  return collections.filter((item) => {
-    const matchCategory = activeFilter === "Semua" || item.category === activeFilter;
-    const matchKeyword =
-      (item.title || "").toLowerCase().includes(keyword) ||
-      (item.category || "").toLowerCase().includes(keyword);
-    return matchCategory && matchKeyword;
-  });
+  return collections
+    .filter((item) => {
+      const matchCategory = activeFilter === "Semua" || item.category === activeFilter;
+      const matchKeyword =
+        (item.title || "").toLowerCase().includes(keyword) ||
+        (item.category || "").toLowerCase().includes(keyword);
+      return matchCategory && matchKeyword;
+    })
+    .sort((a, b) => {
+      const aFav = favoriteId && String(a.id) === String(favoriteId) ? 1 : 0;
+      const bFav = favoriteId && String(b.id) === String(favoriteId) ? 1 : 0;
+      return bFav - aFav;
+    });
+}
+
+function toggleFavorite(id) {
+  const targetItem = collections.find((item) => String(item.id) === String(id));
+  if (!targetItem) return;
+
+  const currentFavId = getFavoriteId();
+  const singular = COLLECTION_LABELS[COLLECTION_TYPE].singular;
+  const labelCap = singular.charAt(0).toUpperCase() + singular.slice(1);
+
+  if (currentFavId && String(currentFavId) === String(id)) {
+    setFavoriteId(null);
+    renderCards();
+    showPopup(`"${targetItem.title}" dilepas dari favorit`, "Favorit Dihapus", `Koleksi ${labelCap} sekarang belum punya favorit utama.`);
+  } else {
+    setFavoriteId(id);
+    renderCards();
+    showPopup(
+      `"${targetItem.title}" jadi 1 favorit utama ${singular}`,
+      "Favorit Dipilih",
+      `Aturan 1 per koleksi: favorit ${singular} sebelumnya otomatis diganti.`
+    );
+  }
 }
 
 hiddenPhotoPicker.addEventListener("change", async function () {
@@ -973,6 +1093,7 @@ function renderCards() {
 
   const filteredList = getFilteredCollections();
   const laterCategory = COLLECTION_LABELS[COLLECTION_TYPE].later;
+  const favoriteId = getFavoriteId();
   cardGrid.innerHTML = "";
 
   if (filteredList.length === 0) {
@@ -984,16 +1105,24 @@ function renderCards() {
   filteredList.forEach((item) => {
     const isLater = item.category === laterCategory || item.category === "Tonton Nanti";
     const badgeClass = isLater ? "badge badge-watch-later" : "badge";
+    const isFav = Boolean(favoriteId && String(item.id) === String(favoriteId));
 
     const moveButtonHtml = isLater
       ? `<button class="move-btn" onclick="moveToLiked(${item.id})">Pindah ke Suka</button>`
       : "";
 
+    const favButtonHtml = isFav
+      ? `<button class="fav-btn is-favorite" onclick="toggleFavorite(${item.id})">★ Favorit</button>`
+      : `<button class="fav-btn" onclick="toggleFavorite(${item.id})">☆ Jadikan Favorit</button>`;
+
+    const favRibbonHtml = isFav ? `<span class="fav-ribbon">⭐ FAVORIT UTAMA</span>` : "";
+
     const hasImage = Boolean(item.image && item.image.trim() !== "");
     const photoBtnLabel = hasImage ? "Ganti Foto" : "Tambah Foto";
 
     const card = document.createElement("article");
-    card.className = hasImage ? "card" : "card card-no-image";
+    const baseClass = hasImage ? "card" : "card card-no-image";
+    card.className = isFav ? `${baseClass} card-favorite` : baseClass;
     card.dataset.id = item.id;
 
     const topMediaHtml = hasImage
@@ -1003,10 +1132,14 @@ function renderCards() {
     card.innerHTML = `
       ${topMediaHtml}
       <div class="card-body">
-        <span class="${badgeClass}">${item.category.toUpperCase()}</span>
+        <div>
+          <span class="${badgeClass}">${item.category.toUpperCase()}</span>
+          ${favRibbonHtml}
+        </div>
         <h3>${item.title}</h3>
         <p>${item.note || "Belum ada catatan."}</p>
         <div class="card-actions">
+          ${favButtonHtml}
           ${moveButtonHtml}
           <button class="photo-btn" onclick="updateFilmPhoto(${item.id}, this)">${photoBtnLabel}</button>
           <button class="edit-btn" onclick="editNote(${item.id})">Edit Catatan</button>
@@ -1089,6 +1222,9 @@ async function deleteItem(id, btnEl) {
     });
 
     if (response.ok) {
+      if (String(getFavoriteId()) === String(id)) {
+        setFavoriteId(null);
+      }
       const cardEl = cardGrid.querySelector(`.card[data-id="${id}"]`);
       if (cardEl) {
         cardEl.classList.add("card-removing");
