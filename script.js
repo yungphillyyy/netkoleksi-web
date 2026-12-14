@@ -1081,7 +1081,7 @@ function openItemSettingsModal(id, triggerBtnEl) {
       if (chosenAction === "photo") {
         updateFilmPhoto(id, triggerBtnEl);
       } else if (chosenAction === "edit") {
-        editNote(id);
+        editNote(id, triggerBtnEl);
       } else if (chosenAction === "delete") {
         deleteItem(id, triggerBtnEl);
       }
@@ -1170,7 +1170,11 @@ function toggleFavorite(id) {
   if (currentFavId && String(currentFavId) === String(id)) {
     setFavoriteId(null);
     renderCards();
-    showPopup(`"${targetItem.title}" dilepas dari favorit`, "Favorit Dihapus", `Koleksi ${labelCap} sekarang belum punya favorit utama.`);
+    showPopup(
+      `"${targetItem.title}" dilepas dari favorit`,
+      "Favorit Dihapus",
+      `Koleksi ${labelCap} sekarang belum punya favorit utama.`
+    );
   } else {
     setFavoriteId(id);
     renderCards();
@@ -1394,22 +1398,32 @@ filterButtons.forEach((btn) => {
   });
 });
 
-async function editNote(id) {
+async function editNote(id, triggerBtnEl) {
   const targetItem = collections.find((item) => item.id === id);
   if (!targetItem) return;
 
   const updatedNote = prompt("Tulis catatan baru:", targetItem.note || "");
   if (updatedNote === null) return;
 
-  const response = await fetch(`${API_URL}/${id}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ note: updatedNote.trim() })
-  });
+  setButtonLoading(triggerBtnEl, true, "Memperbarui catatan...");
 
-  if (response.ok) {
-    await fetchFilms();
-    showPopup("Catatan berhasil diperbarui", "Diperbarui");
+  try {
+    const response = await fetch(`${API_URL}/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ note: updatedNote.trim() })
+    });
+
+    if (response.ok) {
+      await fetchFilms();
+      showPopup("Catatan berhasil diperbarui", "Diperbarui");
+    } else {
+      showPopup("Gagal memperbarui catatan", "Gagal");
+    }
+  } catch (err) {
+    showPopup("Terjadi kesalahan saat memperbarui catatan", "Error");
+  } finally {
+    setButtonLoading(triggerBtnEl, false, "⚙️ Setting");
   }
 }
 
