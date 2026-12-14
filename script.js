@@ -1,6 +1,7 @@
 const API_URL = "/api/films";
 const THEME_STORAGE_KEY = "netkoleksi_theme";
 const FAVORITE_STORAGE_PREFIX = "netkoleksi_favorite_";
+const PINNED_STORAGE_PREFIX = "netkoleksi_pinned_";
 const COLLECTION_TYPE = ["anime", "series", "game"].includes(document.body.dataset.collection)
   ? document.body.dataset.collection
   : "film";
@@ -62,6 +63,36 @@ function setFavoriteId(id) {
       localStorage.setItem(getFavoriteStorageKey(), String(id));
     }
   } catch (e) {}
+}
+
+function getPinnedStorageKey() {
+  return `${PINNED_STORAGE_PREFIX}${COLLECTION_TYPE}`;
+}
+
+function getPinnedIds() {
+  try {
+    const raw = localStorage.getItem(getPinnedStorageKey());
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.map((id) => String(id)) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function setPinnedIds(ids) {
+  try {
+    const uniqueIds = Array.from(new Set((ids || []).map((id) => String(id))));
+    localStorage.setItem(getPinnedStorageKey(), JSON.stringify(uniqueIds));
+  } catch (e) {}
+}
+
+function isItemPinned(id) {
+  return getPinnedIds().includes(String(id));
+}
+
+function removePinnedId(id) {
+  const next = getPinnedIds().filter((pinnedId) => pinnedId !== String(id));
+  setPinnedIds(next);
 }
 
 function getSavedTheme() {
@@ -176,9 +207,30 @@ function applyTheme(theme) {
       vertical-align: middle;
     }
 
+    .pin-ribbon {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(100, 210, 255, 0.16);
+      color: #7dd3fc;
+      border: 1px solid rgba(125, 211, 252, 0.4);
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 3px 8px;
+      border-radius: 999px;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+
     .card.card-favorite {
       border: 1.5px solid rgba(255, 209, 102, 0.7);
       box-shadow: 0 10px 28px rgba(255, 209, 102, 0.12);
+    }
+
+    .card.card-pinned:not(.card-favorite) {
+      border: 1.5px solid rgba(125, 211, 252, 0.55);
+      box-shadow: 0 8px 22px rgba(125, 211, 252, 0.09);
     }
 
     .settings-trigger-btn {
@@ -562,9 +614,20 @@ function applyTheme(theme) {
       border-color: rgba(0, 122, 255, 0.28);
     }
 
+    :root[data-theme="light"] .pin-ribbon {
+      background: rgba(50, 173, 230, 0.14);
+      color: #0284c7;
+      border-color: rgba(2, 132, 199, 0.3);
+    }
+
     :root[data-theme="light"] .card.card-favorite {
       border: 1.5px solid #007aff;
       box-shadow: 0 10px 26px rgba(0, 122, 255, 0.14);
+    }
+
+    :root[data-theme="light"] .card.card-pinned:not(.card-favorite) {
+      border: 1.5px solid rgba(2, 132, 199, 0.45);
+      box-shadow: 0 8px 20px rgba(2, 132, 199, 0.1);
     }
 
     :root[data-theme="light"] .settings-trigger-btn {
@@ -1038,12 +1101,32 @@ function askDeleteConfirmation(itemTitle) {
   });
 }
 
+function togglePin(id) {
+  const targetItem = collections.find((item) => String(item.id) === String(id));
+  if (!targetItem) return;
+
+  const currentPinned = getPinnedIds();
+  const strId = String(id);
+  const alreadyPinned = currentPinned.includes(strId);
+
+  if (alreadyPinned) {
+    setPinnedIds(currentPinned.filter((itemId) => itemId !== strId));
+    renderCards();
+    showPopup(`"${targetItem.title}" dilepas dari pin`, "Pin Dilepas");
+  } else {
+    setPinnedIds([...currentPinned, strId]);
+    renderCards();
+    showPopup(`"${targetItem.title}" di-pin ke barisan atas`, "Di-Pin");
+  }
+}
+
 function openItemSettingsModal(id, triggerBtnEl) {
   const targetItem = collections.find((item) => String(item.id) === String(id));
   if (!targetItem) return;
 
   const hasImage = Boolean(targetItem.image && targetItem.image.trim() !== "");
   const photoLabel = hasImage ? "🖼️ Ganti Foto" : "🖼️ Tambah Foto";
+  const pinLabel = isItemPinned(id) ? "📍 Lepas Pin" : "📌 Pin ke Atas";
 
   const backdrop = document.createElement("div");
   backdrop.className = "modal-backdrop";
@@ -1053,6 +1136,7 @@ function openItemSettingsModal(id, triggerBtnEl) {
       <div class="modal-title">${targetItem.title}</div>
       <div class="modal-subtitle">Pilih tindakan untuk item ini:</div>
       <div class="settings-menu-list">
+        <button type="button" class="settings-option-btn" data-action="pin">${pinLabel}</button>
         <button type="button" class="settings-option-btn" data-action="photo">${photoLabel}</button>
         <button type="button" class="settings-option-btn" data-action="edit">✏️ Edit Catatan</button>
         <button type="button" class="settings-option-btn danger" data-action="delete">🗑️ Hapus</button>
@@ -1067,6 +1151,7 @@ function openItemSettingsModal(id, triggerBtnEl) {
   requestAnimationFrame(() => backdrop.classList.add("show"));
 
   const closeBtn = backdrop.querySelector(".modal-cancel-btn");
+  const pinOptBtn = backdrop.querySelector('[data-action="pin"]');
   const photoOptBtn = backdrop.querySelector('[data-action="photo"]');
   const editOptBtn = backdrop.querySelector('[data-action="edit"]');
   const deleteOptBtn = backdrop.querySelector('[data-action="delete"]');
@@ -1078,7 +1163,9 @@ function openItemSettingsModal(id, triggerBtnEl) {
     backdrop.classList.remove("show");
     setTimeout(() => {
       backdrop.remove();
-      if (chosenAction === "photo") {
+      if (chosenAction === "pin") {
+        togglePin(id);
+      } else if (chosenAction === "photo") {
         updateFilmPhoto(id, triggerBtnEl);
       } else if (chosenAction === "edit") {
         editNote(id, triggerBtnEl);
@@ -1093,6 +1180,7 @@ function openItemSettingsModal(id, triggerBtnEl) {
     if (e.target === backdrop) closeSettings(null);
   });
 
+  pinOptBtn.addEventListener("click", () => closeSettings("pin"));
   photoOptBtn.addEventListener("click", () => closeSettings("photo"));
   editOptBtn.addEventListener("click", () => closeSettings("edit"));
   deleteOptBtn.addEventListener("click", () => closeSettings("delete"));
@@ -1129,10 +1217,15 @@ async function fetchFilms(showLoading = false) {
       })
       .filter((item) => item._collectionType === COLLECTION_TYPE);
 
+    const validIds = new Set(collections.map((item) => String(item.id)));
+
     const currentFavId = getFavoriteId();
-    if (currentFavId && !collections.some((item) => String(item.id) === String(currentFavId))) {
+    if (currentFavId && !validIds.has(String(currentFavId))) {
       setFavoriteId(null);
     }
+
+    const cleanedPinned = getPinnedIds().filter((id) => validIds.has(String(id)));
+    setPinnedIds(cleanedPinned);
 
     renderCards();
   } catch (error) {
@@ -1143,6 +1236,7 @@ async function fetchFilms(showLoading = false) {
 function getFilteredCollections() {
   const keyword = searchInput ? searchInput.value.toLowerCase().trim() : "";
   const favoriteId = getFavoriteId();
+  const pinnedIds = getPinnedIds();
 
   return collections
     .filter((item) => {
@@ -1153,9 +1247,14 @@ function getFilteredCollections() {
       return matchCategory && matchKeyword;
     })
     .sort((a, b) => {
-      const aFav = favoriteId && String(a.id) === String(favoriteId) ? 1 : 0;
-      const bFav = favoriteId && String(b.id) === String(favoriteId) ? 1 : 0;
-      return bFav - aFav;
+      const aFav = favoriteId && String(a.id) === String(favoriteId) ? 2 : 0;
+      const bFav = favoriteId && String(b.id) === String(favoriteId) ? 2 : 0;
+      const aPin = pinnedIds.includes(String(a.id)) ? 1 : 0;
+      const bPin = pinnedIds.includes(String(b.id)) ? 1 : 0;
+
+      const aScore = Math.max(aFav, aPin);
+      const bScore = Math.max(bFav, bPin);
+      return bScore - aScore;
     });
 }
 
@@ -1241,6 +1340,7 @@ function renderCards() {
   const filteredList = getFilteredCollections();
   const laterCategory = COLLECTION_LABELS[COLLECTION_TYPE].later;
   const favoriteId = getFavoriteId();
+  const pinnedIds = getPinnedIds();
   cardGrid.innerHTML = "";
 
   if (filteredList.length === 0) {
@@ -1253,6 +1353,7 @@ function renderCards() {
     const isLater = item.category === laterCategory || item.category === "Tonton Nanti";
     const badgeClass = isLater ? "badge badge-watch-later" : "badge";
     const isFav = Boolean(favoriteId && String(item.id) === String(favoriteId));
+    const isPinned = pinnedIds.includes(String(item.id));
 
     const moveButtonHtml = isLater
       ? `<button class="move-btn" onclick="moveToLiked(${item.id})">Pindah ke Suka</button>`
@@ -1263,12 +1364,19 @@ function renderCards() {
       : `<button class="fav-btn" onclick="toggleFavorite(${item.id})">☆ Jadikan Favorit</button>`;
 
     const favRibbonHtml = isFav ? `<span class="fav-ribbon">⭐ FAVORIT UTAMA</span>` : "";
+    const pinRibbonHtml = isPinned ? `<span class="pin-ribbon">📌 PINNED</span>` : "";
 
     const hasImage = Boolean(item.image && item.image.trim() !== "");
 
     const card = document.createElement("article");
-    const baseClass = hasImage ? "card" : "card card-no-image";
-    card.className = isFav ? `${baseClass} card-favorite` : baseClass;
+    const extraClasses = [
+      hasImage ? "" : "card-no-image",
+      isFav ? "card-favorite" : "",
+      isPinned ? "card-pinned" : ""
+    ]
+      .filter(Boolean)
+      .join(" ");
+    card.className = extraClasses ? `card ${extraClasses}` : "card";
     card.dataset.id = item.id;
 
     const topMediaHtml = hasImage
@@ -1281,6 +1389,7 @@ function renderCards() {
         <div>
           <span class="${badgeClass}">${item.category.toUpperCase()}</span>
           ${favRibbonHtml}
+          ${pinRibbonHtml}
         </div>
         <h3>${item.title}</h3>
         <p>${item.note || "Belum ada catatan."}</p>
@@ -1369,6 +1478,7 @@ async function deleteItem(id, btnEl) {
       if (String(getFavoriteId()) === String(id)) {
         setFavoriteId(null);
       }
+      removePinnedId(id);
       const cardEl = cardGrid.querySelector(`.card[data-id="${id}"]`);
       if (cardEl) {
         cardEl.classList.add("card-removing");
