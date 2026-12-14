@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NETKOLEKSI - Koleksi Game</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-collection="game">
+  <nav class="navbar">
+    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+      <div class="logo" style="margin-right: 6px;">NET<span>KOLEKSI</span></div>
+      <a href="index.html" class="filter-btn" style="text-decoration: none;">Homepage</a>
+      <a href="film.html" class="filter-btn" style="text-decoration: none;">Film</a>
+      <a href="anime.html" class="filter-btn" style="text-decoration: none;">Anime</a>
+      <a href="series.html" class="filter-btn" style="text-decoration: none;">Serial</a>
+      <a href="game.html" class="filter-btn active" style="text-decoration: none;">Game</a>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+      <input type="text" id="searchInput" placeholder="Cari judul game..." />
+      <button type="button" id="themeToggleBtn" class="filter-btn" style="cursor: pointer;">☀️ Light Mode</button>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="hero-content">
+      <span class="hero-tag">KOLEKSI GAME</span>
+      <h1>Game Favorit & Daftar Main Nanti</h1>
+      <p>Catat game favoritmu, progres misi atau rank, platform main, dan daftar game yang ingin dimainkan.</p>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="form-box">
+      <h2>+ Tambah Game</h2>
+      <form id="itemForm">
+        <input type="text" id="titleInput" placeholder="Judul game" required />
+        <select id="categoryInput">
+          <option value="Game Suka">Game Suka</option>
+          <option value="Main Nanti">Main Nanti</option>
+        </select>
+        <input type="url" id="imageInput" placeholder="Link cover / screenshot game (opsional)" />
+        <label for="imageFileInput" class="file-upload-label">Atau upload foto dari perangkat</label>
+        <input type="file" id="imageFileInput" accept="image/*" />
+        <textarea id="noteInput" rows="2" placeholder="Platform (PC/HP/PS), progres, atau catatan..."></textarea>
+        <button type="submit">Simpan Game</button>
+      </form>
+    </section>
+
+    <section class="grid-box">
+      <div class="grid-header">
+        <h2>Daftar Game Kamu</h2>
+        <div class="filter-group">
+          <button type="button" class="filter-btn active" data-filter="Semua">Semua</button>
+          <button type="button" class="filter-btn" data-filter="Game Suka">Game Suka</button>
+          <button type="button" class="filter-btn" data-filter="Main Nanti">Main Nanti</button>
+        </div>
+      </div>
+      <div class="card-grid" id="cardGrid"></div>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+</body>
+</html>
