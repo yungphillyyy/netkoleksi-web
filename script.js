@@ -139,19 +139,24 @@ function applyTheme(theme) {
     }
 
     .fav-btn {
-      background: #262626;
+      background: transparent;
       color: #ffd166;
-      border: 1px solid rgba(255, 209, 102, 0.35);
+      border: none;
+      padding: 6px 4px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      border-radius: 0;
     }
 
     .fav-btn:hover:not(:disabled) {
-      background: rgba(255, 209, 102, 0.16);
+      background: transparent;
+      text-decoration: underline;
     }
 
     .fav-btn.is-favorite {
-      background: rgba(255, 209, 102, 0.22);
+      background: transparent;
       color: #ffe082;
-      border-color: #ffd166;
+      border: none;
       font-weight: 700;
     }
 
@@ -174,6 +179,55 @@ function applyTheme(theme) {
     .card.card-favorite {
       border: 1.5px solid rgba(255, 209, 102, 0.7);
       box-shadow: 0 10px 28px rgba(255, 209, 102, 0.12);
+    }
+
+    .settings-trigger-btn {
+      background: #2b2b2b;
+      color: #ffffff;
+      border: 1px solid #444444;
+    }
+
+    .settings-trigger-btn:hover:not(:disabled) {
+      background: #383838;
+    }
+
+    .settings-menu-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .settings-option-btn {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 8px;
+      border: 1px solid #3c3c3c;
+      background: #262626;
+      color: #ffffff;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: background-color 0.18s ease, transform 0.15s ease;
+    }
+
+    .settings-option-btn:hover:not(:disabled) {
+      background: #333333;
+      transform: translateY(-1px);
+    }
+
+    .settings-option-btn.danger {
+      background: rgba(229, 9, 20, 0.16);
+      border-color: rgba(229, 9, 20, 0.45);
+      color: #ff6b72;
+    }
+
+    .settings-option-btn.danger:hover:not(:disabled) {
+      background: rgba(229, 9, 20, 0.26);
     }
 
     .modal-backdrop {
@@ -447,16 +501,6 @@ function applyTheme(theme) {
       border-radius: 6px;
     }
 
-    .photo-btn {
-      background: #2b2b2b;
-      color: #ffffff;
-      border: 1px solid #444444;
-    }
-
-    .photo-btn:hover:not(:disabled) {
-      background: #383838;
-    }
-
     .card {
       animation: cardAppear 0.28s ease;
     }
@@ -494,15 +538,22 @@ function applyTheme(theme) {
     }
 
     :root[data-theme="light"] .fav-btn {
-      background: rgba(0, 122, 255, 0.08);
+      background: transparent;
       color: #007aff;
-      border: 1px solid rgba(0, 122, 255, 0.22);
+      border: none;
+      border-radius: 0;
+    }
+
+    :root[data-theme="light"] .fav-btn:hover:not(:disabled) {
+      background: transparent;
+      text-decoration: underline;
     }
 
     :root[data-theme="light"] .fav-btn.is-favorite {
-      background: #007aff;
-      color: #ffffff;
-      border-color: #007aff;
+      background: transparent;
+      color: #0051a8;
+      border: none;
+      font-weight: 700;
     }
 
     :root[data-theme="light"] .fav-ribbon {
@@ -514,6 +565,39 @@ function applyTheme(theme) {
     :root[data-theme="light"] .card.card-favorite {
       border: 1.5px solid #007aff;
       box-shadow: 0 10px 26px rgba(0, 122, 255, 0.14);
+    }
+
+    :root[data-theme="light"] .settings-trigger-btn {
+      background: #f2f2f7;
+      color: #1d1d1f;
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    :root[data-theme="light"] .settings-trigger-btn:hover:not(:disabled) {
+      background: #e5e5ea;
+    }
+
+    :root[data-theme="light"] .settings-option-btn {
+      background: #f2f2f7;
+      color: #1d1d1f;
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      border-radius: 12px;
+    }
+
+    :root[data-theme="light"] .settings-option-btn:hover:not(:disabled) {
+      background: #e5e5ea;
+    }
+
+    :root[data-theme="light"] .settings-option-btn.danger {
+      background: rgba(255, 59, 48, 0.1);
+      border-color: rgba(255, 59, 48, 0.25);
+      color: #ff3b30;
+    }
+
+    :root[data-theme="light"] .settings-option-btn.danger:hover:not(:disabled) {
+      background: rgba(255, 59, 48, 0.18);
     }
 
     :root[data-theme="light"] .modal-badge {
@@ -537,7 +621,6 @@ function applyTheme(theme) {
       color: #6e6e73;
     }
 
-    :root[data-theme="light"] .photo-btn,
     :root[data-theme="light"] .modal-cancel-btn,
     :root[data-theme="light"] .crop-ratio-btn {
       background: #f2f2f7;
@@ -955,6 +1038,66 @@ function askDeleteConfirmation(itemTitle) {
   });
 }
 
+function openItemSettingsModal(id, triggerBtnEl) {
+  const targetItem = collections.find((item) => String(item.id) === String(id));
+  if (!targetItem) return;
+
+  const hasImage = Boolean(targetItem.image && targetItem.image.trim() !== "");
+  const photoLabel = hasImage ? "🖼️ Ganti Foto" : "🖼️ Tambah Foto";
+
+  const backdrop = document.createElement("div");
+  backdrop.className = "modal-backdrop";
+  backdrop.innerHTML = `
+    <div class="modal-box" role="dialog" aria-modal="true">
+      <div class="modal-badge">⚙️ Setting</div>
+      <div class="modal-title">${targetItem.title}</div>
+      <div class="modal-subtitle">Pilih tindakan untuk item ini:</div>
+      <div class="settings-menu-list">
+        <button type="button" class="settings-option-btn" data-action="photo">${photoLabel}</button>
+        <button type="button" class="settings-option-btn" data-action="edit">✏️ Edit Catatan</button>
+        <button type="button" class="settings-option-btn danger" data-action="delete">🗑️ Hapus</button>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="modal-cancel-btn">Tutup</button>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(backdrop);
+  requestAnimationFrame(() => backdrop.classList.add("show"));
+
+  const closeBtn = backdrop.querySelector(".modal-cancel-btn");
+  const photoOptBtn = backdrop.querySelector('[data-action="photo"]');
+  const editOptBtn = backdrop.querySelector('[data-action="edit"]');
+  const deleteOptBtn = backdrop.querySelector('[data-action="delete"]');
+
+  let chosenAction = null;
+
+  function closeSettings(action) {
+    chosenAction = action || null;
+    backdrop.classList.remove("show");
+    setTimeout(() => {
+      backdrop.remove();
+      if (chosenAction === "photo") {
+        updateFilmPhoto(id, triggerBtnEl);
+      } else if (chosenAction === "edit") {
+        editNote(id);
+      } else if (chosenAction === "delete") {
+        deleteItem(id, triggerBtnEl);
+      }
+    }, 200);
+  }
+
+  closeBtn.addEventListener("click", () => closeSettings(null));
+  backdrop.addEventListener("click", (e) => {
+    if (e.target === backdrop) closeSettings(null);
+  });
+
+  photoOptBtn.addEventListener("click", () => closeSettings("photo"));
+  editOptBtn.addEventListener("click", () => closeSettings("edit"));
+  deleteOptBtn.addEventListener("click", () => closeSettings("delete"));
+}
+
 function detectCollectionFromTitle(rawTitle = "") {
   for (const [type, tag] of Object.entries(COLLECTION_TAGS)) {
     if (rawTitle.endsWith(tag)) {
@@ -1079,7 +1222,7 @@ hiddenPhotoPicker.addEventListener("change", async function () {
   } catch (err) {
     showPopup("Terjadi kesalahan saat menyimpan foto", "Error");
   } finally {
-    setButtonLoading(btnEl, false, "Ganti Foto");
+    setButtonLoading(btnEl, false, "⚙️ Setting");
   }
 });
 
@@ -1118,7 +1261,6 @@ function renderCards() {
     const favRibbonHtml = isFav ? `<span class="fav-ribbon">⭐ FAVORIT UTAMA</span>` : "";
 
     const hasImage = Boolean(item.image && item.image.trim() !== "");
-    const photoBtnLabel = hasImage ? "Ganti Foto" : "Tambah Foto";
 
     const card = document.createElement("article");
     const baseClass = hasImage ? "card" : "card card-no-image";
@@ -1141,9 +1283,7 @@ function renderCards() {
         <div class="card-actions">
           ${favButtonHtml}
           ${moveButtonHtml}
-          <button class="photo-btn" onclick="updateFilmPhoto(${item.id}, this)">${photoBtnLabel}</button>
-          <button class="edit-btn" onclick="editNote(${item.id})">Edit Catatan</button>
-          <button class="delete-btn" onclick="deleteItem(${item.id}, this)">Hapus</button>
+          <button class="settings-trigger-btn" onclick="openItemSettingsModal(${item.id}, this)">⚙️ Setting</button>
         </div>
       </div>
     `;
@@ -1237,7 +1377,7 @@ async function deleteItem(id, btnEl) {
       showPopup(deletedMsg, "Dihapus");
     }
   } finally {
-    setButtonLoading(btnEl, false, "Hapus");
+    setButtonLoading(btnEl, false, "⚙️ Setting");
   }
 }
 
